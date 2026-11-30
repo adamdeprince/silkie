@@ -166,6 +166,7 @@ class InvalidMods(ValueError):
     'goto_session',
     'save_as_session',
     'close_session',
+    'live_upgrade',
 )
 def shlex_parse(func: str, rest: str) -> FuncArgsType:
     return func, to_cmdline(rest)
@@ -280,6 +281,7 @@ def detach_tab_parse(func: str, rest: str) -> FuncArgsType:
     'set_tab_title',
     'push_keyboard_mode',
     'dump_lines_with_attrs',
+    'application_action',
     'set_window_title',
     'simulate_color_scheme_preference_change',
     'set_color_scheme',

@@ -115,6 +115,7 @@ grman_alloc(bool for_paused_rendering) {
 
 static void
 free_ref(ImageRef *ref) {
+    Py_XDECREF(ref->glyphs);
     Py_XDECREF(ref->annotation);
     free(ref);
 }
@@ -444,6 +445,18 @@ ref_by_client_id(const Image *img, uint32_t id) {
     return NULL;
 }
 
+const char *
+grman_set_glyphs(GraphicsManager *self, uint32_t image, uint32_t placement, PyObject *payload) {
+    Image *img = img_by_client_id(self, image);
+    ImageRef *ref = img && img->root_frame_data_loaded ? ref_by_client_id(img, placement) : NULL;
+    if (!ref) return "ENOENT";
+    RAII_PyObject(module, PyImport_ImportModule("kitty.accessibility"));
+    RAII_PyObject(records, module ? PyObject_CallMethod(module, "parse_graphic_glyphs", "OII", payload, img->width, img->height) : NULL);
+    if (!records) return "EINVAL";
+    Py_XSETREF(ref->glyphs, PyTuple_GET_SIZE(records) ? Py_NewRef(records) : NULL);
+    return "OK";
+}
+
 bool
 grman_set_image_annotation(GraphicsManager *self, uint32_t image, uint32_t placement, PyObject *annotation) {
     if (!image || !placement) return false;
@@ -539,6 +552,7 @@ grman_pause_rendering(GraphicsManager *self, GraphicsManager *dest) {
                 continue;
             }
             memcpy(cr, i.data->val, sizeof(*cr));
+            cr->glyphs = Py_XNewRef(cr->glyphs);
             cr->annotation = Py_XNewRef(cr->annotation);
             if (vt_is_end(vt_insert(&clone->refs_by_internal_id, cr->internal_id, cr))) {
                 free_ref(cr);
@@ -2487,6 +2501,7 @@ create_ref(Image *img, ImageRef *clone_from) {
     if (!ans) return NULL;
     if (clone_from) {
         *ans = *clone_from;
+        ans->glyphs = Py_XNewRef(ans->glyphs);
         ans->annotation = Py_XNewRef(ans->annotation);
     }
     ans->internal_id = next_id(&img->ref_id_counter);
@@ -4016,7 +4031,7 @@ ref_rect_in_pixels(const GraphicsManager *self, const ImageRef *ref, const InkVi
 }
 
 PyObject *
-grman_image_descriptions(GraphicsManager *self, const InkView *view, unsigned rows, unsigned columns) {
+grman_image_descriptions(GraphicsManager *self, const InkView *view, unsigned rows, unsigned columns, bool glyphs) {
     RAII_PyObject(ans, PyList_New(0));
     if (!ans) return NULL;
     const double screen_width = (double)columns * view->cell.width, screen_height = (double)rows * view->cell.height;
@@ -4031,6 +4046,15 @@ grman_image_descriptions(GraphicsManager *self, const InkView *view, unsigned ro
             // A Unicode placeholder's screen runs share the virtual placement's description.
             const ImageRef *placement = ref->virtual_ref_id ? ref_by_internal_id(img, ref->virtual_ref_id) : ref;
             if (!placement || (ref->virtual_ref_id && !placement->is_virtual_ref)) continue;
+            if (glyphs) {
+                if (!placement->glyphs) continue;
+                RAII_PyObject(item, Py_BuildValue("(KK(dddd)(dddd)OO)",
+                    (unsigned long long)img->internal_id, (unsigned long long)placement->internal_id, left / view->cell.width, top / view->cell.height,
+                    width / view->cell.width, height / view->cell.height, (double)ref->src_x, (double)ref->src_y,
+                    (double)ref->src_width, (double)ref->src_height, placement->glyphs, placement->annotation ? placement->annotation : Py_None));
+                if (!item || PyList_Append(ans, item) < 0) return NULL;
+                continue;
+            }
             RAII_PyObject(item, Py_BuildValue("(ddKKIIO)", MAX(top, 0.) / view->cell.height, MAX(left, 0.) / view->cell.width,
                 (unsigned long long)img->internal_id, (unsigned long long)placement->internal_id,
                 img->client_id, placement->client_id, placement->annotation ? placement->annotation : Py_None));

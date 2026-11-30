@@ -10,7 +10,8 @@ Recent major new features
 ---------------------------
 
 Silkie adds programmable writing directions, upright vertical text, and
-per-character screen reader navigation.
+per-character screen reader navigation. Editors can expose independently focused
+buffer views with exact selection, caret, and proportional glyph geometry.
 
 Custom shaders [0.49]
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -222,6 +223,19 @@ Detailed list of changes
   installation, and an extension reference sharing a Goblin Core palette.
   Include a developer and LLM reading guide linking terminal foundations,
   upstream kitty and kitten manuals, and source on the ``silkie`` branch.
+
+- Silkie: Add explicit horizontal and vertical pane splits that preserve
+  the arrangement around the active pane. On macOS, distinguish number-row
+  shortcuts from keypad shortcuts and accept ``kp_clear`` for keypad Clear.
+
+- Silkie: Opt into Pair Programming in the macOS Shell menu to assign
+  physical keyboards to visible panes. The Shell menu's keyboard focus
+  checkmarks let you move enrolled keyboards between panes or clear their
+  focus. Applications can request keyboard reports carrying a participant ID.
+  In full screen, each relative HID mouse has its own pointer. Use Input
+  Trial to identify keyboards, mice, and tablet pens and pair a mouse to a
+  keyboard for click-to-focus. Mark spare keyboards and mice as unused to
+  match the devices in use one to one.
 
 - Allow docking kitty windows to the edges of other windows or of the tab, for
   status bars, file trees, etc. Create them with :code:`launch --type=window-dock`

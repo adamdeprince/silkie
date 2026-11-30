@@ -539,6 +539,9 @@ load_glfw(const char* path) {
     *(void **) (&glfwSetCocoaTextInputFilter_impl) = dlsym(handle, "glfwSetCocoaTextInputFilter");
     if (glfwSetCocoaTextInputFilter_impl == NULL) dlerror(); // clear error indicator
 
+    *(void **) (&glfwCocoaSetEditActionCallback_impl) = dlsym(handle, "glfwCocoaSetEditActionCallback");
+    if (glfwCocoaSetEditActionCallback_impl == NULL) dlerror(); // clear error indicator
+
     *(void **) (&glfwSetCocoaURLOpenCallback_impl) = dlsym(handle, "glfwSetCocoaURLOpenCallback");
     if (glfwSetCocoaURLOpenCallback_impl == NULL) dlerror(); // clear error indicator
 
@@ -553,6 +556,36 @@ load_glfw(const char* path) {
 
     *(void **) (&glfwGetCocoaKeyEquivalent_impl) = dlsym(handle, "glfwGetCocoaKeyEquivalent");
     if (glfwGetCocoaKeyEquivalent_impl == NULL) dlerror(); // clear error indicator
+
+    *(void **) (&glfwCocoaAssignKeyboardDevice_impl) = dlsym(handle, "glfwCocoaAssignKeyboardDevice");
+    if (glfwCocoaAssignKeyboardDevice_impl == NULL) dlerror(); // clear error indicator
+
+    *(void **) (&glfwCocoaPairProgrammingEnabled_impl) = dlsym(handle, "glfwCocoaPairProgrammingEnabled");
+    if (glfwCocoaPairProgrammingEnabled_impl == NULL) dlerror(); // clear error indicator
+
+    *(void **) (&glfwCocoaSetPairProgrammingEnabled_impl) = dlsym(handle, "glfwCocoaSetPairProgrammingEnabled");
+    if (glfwCocoaSetPairProgrammingEnabled_impl == NULL) dlerror(); // clear error indicator
+
+    *(void **) (&glfwCocoaVisitKeyboardFocus_impl) = dlsym(handle, "glfwCocoaVisitKeyboardFocus");
+    if (glfwCocoaVisitKeyboardFocus_impl == NULL) dlerror(); // clear error indicator
+
+    *(void **) (&glfwCocoaToggleKeyboardFocus_impl) = dlsym(handle, "glfwCocoaToggleKeyboardFocus");
+    if (glfwCocoaToggleKeyboardFocus_impl == NULL) dlerror(); // clear error indicator
+
+    *(void **) (&glfwCocoaToggleInputTrial_impl) = dlsym(handle, "glfwCocoaToggleInputTrial");
+    if (glfwCocoaToggleInputTrial_impl == NULL) dlerror(); // clear error indicator
+
+    *(void **) (&glfwCocoaSetPairPointerPaneCallback_impl) = dlsym(handle, "glfwCocoaSetPairPointerPaneCallback");
+    if (glfwCocoaSetPairPointerPaneCallback_impl == NULL) dlerror(); // clear error indicator
+
+    *(void **) (&glfwCocoaSetPairedKeyboardPane_impl) = dlsym(handle, "glfwCocoaSetPairedKeyboardPane");
+    if (glfwCocoaSetPairedKeyboardPane_impl == NULL) dlerror(); // clear error indicator
+
+    *(void **) (&glfwCocoaForgetKeyboardTarget_impl) = dlsym(handle, "glfwCocoaForgetKeyboardTarget");
+    if (glfwCocoaForgetKeyboardTarget_impl == NULL) dlerror(); // clear error indicator
+
+    *(void **) (&glfwCocoaReportKeyboardParticipants_impl) = dlsym(handle, "glfwCocoaReportKeyboardParticipants");
+    if (glfwCocoaReportKeyboardParticipants_impl == NULL) dlerror(); // clear error indicator
 
     *(void **) (&glfwCocoaRequestRenderFrame_impl) = dlsym(handle, "glfwCocoaRequestRenderFrame");
     if (glfwCocoaRequestRenderFrame_impl == NULL) dlerror(); // clear error indicator

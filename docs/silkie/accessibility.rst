@@ -154,12 +154,9 @@ The review shows one entry per visible virtual placement.
 Label text and make announcements
 ---------------------------------
 
-Look for ``a11y.2`` in the :doc:`capabilities-protocol` reply to discover
-text labels and announcements. Image operations also accept version 2.
-
 After drawing text, send ``set-text`` to label a range of terminal cells::
 
-    <OSC> 777 ; a11y ; v=2 : op=set-text : range=7 : row=2 : column=1 : end_row=2 : end_column=4 : role=prompt : label=Search <ST>
+    <OSC> 777 ; a11y ; v=1 : op=set-text : range=7 : row=2 : column=1 : end_row=2 : end_column=4 : role=prompt : label=Search <ST>
 
 ``range`` is a nonzero unsigned 32-bit ID local to the pane. The start is
 inclusive and the end is exclusive. Rows and columns are one-based
@@ -175,14 +172,14 @@ Use ``clear-text`` with the same ``range`` ID to remove it explicitly.
 
 Send ``announce`` when an event occurs::
 
-    <OSC> 777 ; a11y ; v=2 : op=announce : text=Search%20failed : priority=assertive <ST>
+    <OSC> 777 ; a11y ; v=1 : op=announce : text=Search%20failed : priority=assertive <ST>
 
 ``text`` is percent-encoded, nonempty, single-line UTF-8. The default
 ``priority=polite`` requests a normal announcement. ``assertive`` requests
 an interruption. Each command requests one announcement. Repainting the
 pane or updating a text label never requests it again.
 
-An optional ``id`` requests a version-2 acknowledgment. Statuses are ``OK``,
+An optional ``id`` requests an acknowledgment. Statuses are ``OK``,
 ``EINVAL`` for coordinates outside the grid, ``ENOENT`` for an unknown
 range ID, ``ENOTSUP`` when native announcements are unavailable, and
 ``ENOMEM`` if allocating text fails. Malformed requests receive no reply.
@@ -257,3 +254,67 @@ support::
 The application supplies the descriptions in the review. A future
 on-demand interpretation action could use the placement ID to identify the
 image the user selects.
+
+Graphic glyphs in the reading order
+------------------------------------
+
+Use ``op=set-glyphs`` to describe characters in a graphic. Supply Kitty image and placement
+IDs in ``i`` and ``p``, and a percent-encoded UTF-8 JSON array in ``glyphs``.
+The operation atomically replaces the map on that placement. An empty array
+clears it. The optional request ID receives an ``op=ack`` reply with
+``OK``, ``ENOENT``, ``EINVAL``, or ``ENOMEM``. An invalid update preserves
+the previous map. Deleting the placement releases its glyphs.
+
+For example, this decoded array describes two characters in the same raster:
+
+.. code-block:: json
+
+    [
+      {"x":12,"y":4,"description":"Spring seal","tts":"春","next":["relative",-8,0]},
+      {"x":4,"y":4,"tts":"日","next":["cell",2,6],"break":true}
+    ]
+
+Each unique ``(x,y)`` marks one physical source pixel in the image. Scaling,
+cropping, pane direction and scrolling determine its location on screen.
+``description`` supplies prose for image review. ``tts`` supplies the actual
+characters exposed to VoiceOver and AT-SPI as pane text. Either may be empty.
+Several graphic characters may occupy one terminal cell.
+
+The optional ``next`` array gives a mode and two coordinates. Use ``absolute``
+or ``relative`` within the same placement's source pixels. Use ``cell`` for a zero-based logical
+pane address or ``cell-relative`` for a physical displacement from the glyph's
+pane cell. Either can target a native character or another placement. A cell address enters the first glyph declared at that
+cell. ``break: true`` requests a hard line break on that link. A glyph with
+no successor ends its chain. Independent heads are visited in logical pane
+order, using declaration order within a cell.
+
+Editor views
+------------
+
+To publish independently named editor views inside one pane, send ``OSC 777 ; a11y ; v=1:op=view:view=ID:data=JSON ST`` after painting.
+The view ID is a positive unsigned 32-bit integer scoped to the active pane.
+Percent-encode the UTF-8 JSON object. The first update supplies all fields.
+Later updates can replace individual fields atomically. Send
+``edit=[start,end,inserted_text]`` with the new ``revision`` to update a source
+range in the previous document. Include ``id`` to
+request an acknowledgement.
+
+* ``text`` is the accessible document, including empty lines. ``revision`` is
+  a positive integer identifying this document version.
+* ``name`` and ``focused`` identify the editor window holding focus.
+* ``caret`` is an insertion offset or null. ``selection`` is an anchor/focus pair
+  or null. ``visible`` gives the first and last visible boundaries. All offsets
+  count Unicode code points in ``text``.
+* ``frame`` is ``[column, row, width, height]``. The origin is in logical pane
+  cells. Extents use physical axes in reported pixels when ``pixels`` is true,
+  or physical cells otherwise.
+* ``rects`` lists ``[start, end, x, y, width, height]`` for visible graphemes.
+  Positions are relative to the physical top left of the frame in the same
+  units as its extents. Equal offsets describe an insertion position.
+
+Native clients can ask to reveal text outside the viewport. Silkie sends
+``OSC 777 ; a11y ; v=1:op=reveal:view=ID:revision=N:offset=N ST`` to the
+application. Match the view and revision before scrolling and publishing
+new rectangles. macOS also exposes **Show previous text** and **Show next text**
+actions. Use ``op=clear-view:view=ID`` to remove the object. A terminal reset
+or alternate-screen switch retires old views.

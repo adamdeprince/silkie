@@ -3,8 +3,10 @@
 
 from functools import partial
 from types import SimpleNamespace
+from unittest import skipUnless
 
 import kitty.fast_data_types as defines
+from kitty.constants import is_macos
 from kitty.key_encoding import EventType, KeyEvent, decode_key_event, encode_key_event
 from kitty.keys import Mappings
 from kitty.options.utils import KeyFallbackType
@@ -13,6 +15,105 @@ from .base import BaseTest, parse_bytes
 
 
 class TestKeys(BaseTest):
+    @skipUnless(is_macos, 'macOS Pair Programming')
+    def test_pair_programming_requires_explicit_enablement(self):
+        from ctypes import CDLL, c_bool, c_char_p, c_uint64, c_void_p
+
+        from kitty.constants import glfw_path
+
+        cocoa = CDLL(glfw_path('cocoa'))
+        enabled = cocoa.glfwCocoaPairProgrammingEnabled
+        enabled.argtypes = ()
+        enabled.restype = c_bool
+        set_enabled = cocoa.glfwCocoaSetPairProgrammingEnabled
+        set_enabled.argtypes = (c_bool,)
+        set_enabled.restype = None
+        assign = cocoa.glfwCocoaAssignKeyboardDevice
+        assign.argtypes = (c_uint64, c_void_p)
+        assign.restype = c_char_p
+
+        self.assertFalse(enabled())
+        self.assertIn(b'Turn on Pair Programming', assign(1, None))
+        try:
+            for _ in range(128):
+                set_enabled(True)
+                self.assertTrue(enabled())
+                set_enabled(False)
+                self.assertFalse(enabled())
+                self.assertIn(b'Turn on Pair Programming', assign(1, None))
+        finally:
+            set_enabled(False)
+
+    @skipUnless(is_macos, 'macOS Pair Programming')
+    def test_keyboard_participant_reports_are_per_pane(self):
+        from base64 import b64decode
+
+        pane = self.create_screen()
+        other_pane = self.create_screen()
+
+        def frame(operation):
+            return b'\x1b]777;keyboard-participants;v=1:op=' + operation + b'\x1b\\'
+
+        def events():
+            result = []
+            for line in pane.callbacks.wtcbuf.split(b'\x1b\\')[:-1]:
+                result.append(dict(field.split(b'=', 1) for field in line.split(b';', 2)[-1].split(b':')))
+            return result
+
+        parse_bytes(pane, frame(b'query:id=3'))
+        self.ae(pane.callbacks.wtcbuf, frame(b'cap:id=3:caps=1:mode=0'))
+        pane.callbacks.clear()
+        parse_bytes(pane, frame(b'mode:mode=1'))
+        self.ae(pane.callbacks.wtcbuf, frame(b'mode:mode=1') + frame(b'reset'))
+        pane.callbacks.clear()
+
+        for participant in range(1, 129):
+            defines.test_key_input_to_screen(pane, key=ord('x'), text='x', participant=participant)
+        defines.test_key_input_to_screen(other_pane, key=ord('y'), text='y', participant=2)
+        self.ae(other_pane.callbacks.wtcbuf, b'y')
+        self.ae([(int(e[b'participant']), b64decode(e[b'data'])) for e in events()],
+                [(n, b'\x1b[120;;120u') for n in range(1, 129)])
+
+        pane.callbacks.clear()
+        text = 'aé😀' * 2000
+        defines.test_key_input_to_screen(pane, key=ord('a'), text=text, participant=2)
+        self.ae(b64decode(events()[0][b'data']), defines.encode_key_for_tty(ord('a'), text=text, key_encoding_flags=31).encode())
+        pane.callbacks.clear()
+        parse_bytes(pane, b'\x1b]777;caps;v=1:op=reset\x1b\\')
+        defines.test_key_input_to_screen(pane, key=ord('z'), text='z', participant=2)
+        self.ae(pane.callbacks.wtcbuf, b'z')
+
+    def test_magic_keyboard_key_names(self):
+        from kitty.options.utils import parse_shortcut
+
+        names = [f'f{i}' for i in range(13, 20)]
+        names += [str(i) for i in range(10)] + [f'kp_{i}' for i in range(10)]
+        names += ['kp_decimal', 'kp_divide', 'kp_multiply', 'kp_subtract', 'kp_add', 'kp_equal', 'kp_enter', 'kp_clear', 'backspace', 'delete']
+        shortcuts = [parse_shortcut(f'cmd+{name}') for name in names]
+        self.ae(len(set(shortcuts)), len(names))
+        for shortcut in shortcuts:
+            self.assertTrue(shortcut.key)
+            self.assertFalse(shortcut.is_native)
+        self.ae(parse_shortcut('kp_clear'), parse_shortcut('num_lock'))
+
+    @skipUnless(is_macos, 'AppKit menu shortcuts')
+    def test_cocoa_keeps_keypad_and_number_row_shortcuts_distinct(self):
+        from ctypes import CDLL, POINTER, byref, c_int, c_uint32
+
+        from kitty.constants import glfw_path
+
+        equivalent = CDLL(glfw_path('cocoa')).glfwGetCocoaKeyEquivalent
+        equivalent.argtypes = (c_uint32, c_int, POINTER(c_int))
+        equivalent.restype = c_uint32
+        mods = c_int()
+        keys = [ord(c) for c in '0123456789=+-*/.,']
+        keys.extend(range(defines.GLFW_FKEY_KP_0, defines.GLFW_FKEY_KP_ENTER))
+        keys.extend((defines.GLFW_FKEY_KP_EQUAL, defines.GLFW_FKEY_BACKSPACE))
+        for key in keys:
+            self.ae(equivalent(key, defines.GLFW_MOD_SUPER, byref(mods)), 0)
+        for i in range(7):
+            self.ae(equivalent(defines.GLFW_FKEY_F13 + i, defines.GLFW_MOD_SUPER, byref(mods)), 0xF710 + i)
+
     def test_long_key_text(self):
         # Text of any length reaches the child whole: an IME can commit a sentence and a device such as an AlphaSmart
         # types its stored text, so there is no maximum.
@@ -472,7 +573,9 @@ class TestKeys(BaseTest):
         for mods in (ctrl, alt, ctrl | shift, alt | shift):
             ae(dq(ord('a'), mods=mods), csi(mods, ord('a')))
         ae(dq(ord(' '), mods=ctrl), csi(ctrl, ord(' ')))
-        for k in (defines.GLFW_FKEY_KP_PAGE_UP, defines.GLFW_FKEY_KP_0):
+        for i in range(10):
+            self.ae(enc(defines.GLFW_FKEY_KP_0 + i), str(i))
+        for k in (defines.GLFW_FKEY_KP_PAGE_UP, *range(defines.GLFW_FKEY_KP_0, defines.GLFW_FKEY_KP_9 + 1)):
             ae(dq(k), csi(num=k))
             ae(dq(k, mods=ctrl), csi(ctrl, num=k))
         ae(dq(defines.GLFW_FKEY_UP), '\x1b[A')
@@ -567,6 +670,15 @@ class TestKeys(BaseTest):
         self.ae(enc(mods=defines.GLFW_MOD_SHIFT), '<4;1;1M')
         self.ae(enc(mods=defines.GLFW_MOD_ALT), '<8;1;1M')
         self.ae(enc(mods=defines.GLFW_MOD_CONTROL), '<16;1;1M')
+
+    def test_mouse_leave_with_negative_pixel_coordinates(self):
+        s = self.create_screen()
+        parse_bytes(s, b'\x1b[?1003h\x1b[?1016h')
+        self.assertTrue(defines.send_mouse_event(s, 0, 0, 0, defines.MOVE + 1, 0, 2439, -7))
+        self.ae(s.callbacks.wtcbuf, b'\x1b[<288;0;0M')
+        s.callbacks.clear()
+        self.assertTrue(defines.send_mouse_event(s, 0, 0, 1, defines.PRESS, 0, 0, 0))
+        self.ae(s.callbacks.wtcbuf, b'\x1b[<0;1;1M')
 
     def test_mapping(self):
         from kitty.config import load_config
@@ -752,6 +864,27 @@ class TestKeys(BaseTest):
         boss.window = Window(False)
         self.assertTrue(boss.dispatch_action(KeyAction('copy_or_noop')))
         self.ae(boss.window.calls, 1)
+
+    def test_macos_copy_shortcut_recognizes_application_selection(self):
+        from unittest.mock import patch
+
+        from kitty.keys import Mappings
+        from kitty.options.utils import parse_shortcut
+        from kitty.window import Window
+
+        s = self.create_screen()
+        w = SimpleNamespace(screen=s)
+        w.has_selection = lambda: Window.has_selection(w)
+        shortcut = parse_shortcut('cmd+c')
+        mappings = Mappings({'copy_or_noop': shortcut})
+        event = defines.KeyEvent(shortcut.key, 0, 0, shortcut.mods)
+        s.toggle_alt_screen()
+        with (patch('kitty.keys.is_macos', True),
+              patch('kitty.keys.get_boss', return_value=SimpleNamespace(active_window=w)),
+              patch('kitty.keys.grab_keyboard', return_value=False)):
+            self.assertFalse(mappings.dispatch_possible_special_key(event))
+            parse_bytes(s, b'\x1b]777;selection;v=1:op=set:text=YQ==\x1b\\')
+            self.assertTrue(mappings.dispatch_possible_special_key(event))
 
     def test_match_physical_keys_removed(self):
         # match_physical_keys global option has been removed in favor of per-mapping --allow-fallback

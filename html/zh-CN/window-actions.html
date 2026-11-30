@@ -340,22 +340,63 @@
         <article role="main" id="furo-main-content">
           <section id="window-actions">
 <h1>窗口操作<a class="headerlink" href="#window-actions" title="链接到此标题。">¶</a></h1>
-<section id="split-a-pane-vertically">
-<h2>Split a pane vertically<a class="headerlink" href="#split-a-pane-vertically" title="链接到此标题。">¶</a></h2>
-<p>Choose <strong>Shell → Split Pane Vertically</strong> to open a new pane to the right of
-the active pane. Silkie switches the tab to the splits layout when needed,
-enabling that layout for the tab if necessary. Repeated splits divide the
-active pane without resetting the existing split arrangement.</p>
-<p>To bind the action in <code class="docutils literal notranslate"><span class="pre">silkie.conf</span></code>:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="nb">map</span> <span class="n">ctrl</span><span class="o">+</span><span class="n">shift</span><span class="o">+</span><span class="n">d</span> <span class="n">split_pane_vertically</span>
+<section id="split-a-pane">
+<span id="split-a-pane-vertically"></span><h2>拆分窗格<a class="headerlink" href="#split-a-pane" title="链接到此标题。">¶</a></h2>
+<p><strong>Shell → Split Pane Horizontally（水平拆分窗格）</strong> 在当前窗格下方打开新窗格。<strong>Shell → Split Pane Vertically（垂直拆分窗格）</strong> 在其右侧打开新窗格。同一个标签页可以混用两个方向。每次拆分都作用于当前窗格，因此垂直拆分底部窗格后，顶部窗格仍会横跨整个标签页。</p>
+<p>Silkie 会在需要时切换到拆分布局，并保留现有平铺窗格的排列。在 macOS 上，默认按 <strong>Cmd-Return</strong> 水平拆分。可以在 <code class="docutils literal notranslate"><span class="pre">silkie.conf</span></code> 中为这两个操作设置快捷键:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="nb">map</span> <span class="n">ctrl</span><span class="o">+</span><span class="n">alt</span><span class="o">+</span><span class="n">shift</span><span class="o">+</span><span class="n">d</span> <span class="n">split_pane_horizontally</span>
+<span class="nb">map</span> <span class="n">ctrl</span><span class="o">+</span><span class="n">shift</span><span class="o">+</span><span class="n">d</span> <span class="n">split_pane_vertically</span>
 </pre></div>
 </div>
-<p>For inherited layout behavior, see <a class="reference external" href="https://sw.kovidgoyal.net/kitty/layouts/">kitty's layouts documentation</a>.</p>
+<p>继承的布局行为见 <a class="reference external" href="https://sw.kovidgoyal.net/kitty/layouts/">kitty 布局文档</a>。</p>
+</section>
+<section id="upgrade-a-running-silkie-instance">
+<span id="live-upgrade"></span><h2>升级正在运行的 Silkie 实例<a class="headerlink" href="#upgrade-a-running-silkie-instance" title="链接到此标题。">¶</a></h2>
+<p>安装兼容的 Silkie 版本，启用远程控制，然后在要升级的实例中打开一个窗格并运行:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">silkie</span> <span class="o">@</span> <span class="n">action</span> <span class="n">live_upgrade</span>
+</pre></div>
+</div>
+<p>Silkie 会从当前启动器路径加载可执行文件。要使用其他版本，请在操作中指定其可执行文件路径:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">silkie</span> <span class="o">@</span> <span class="n">action</span> <span class="s1">'live_upgrade "/path/to/Silkie.app/Contents/MacOS/silkie"'</span>
+</pre></div>
+</div>
+<p>也可以在 <code class="docutils literal notranslate"><span class="pre">silkie.conf</span></code> 中为此操作设置快捷键，无需启用远程控制:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="nb">map</span> <span class="n">ctrl</span><span class="o">+</span><span class="n">shift</span><span class="o">+</span><span class="n">f12</span> <span class="n">live_upgrade</span>
+</pre></div>
+</div>
+<p>升级会保留进程 PID 和 PTY 连接。Silkie 重新创建桌面窗口时，正在运行的 shell、SSH 会话及全屏应用会保持连接。升级后将恢复标签页、拆分布局、两个屏幕缓冲区和回滚历史。替换版本必须支持同一检查点格式。如果无法准备交接或执行新程序，Silkie 会让当前实例继续运行。升级前请清除终端中显示的图形，并完成正在进行的交互操作。</p>
+<p>有关远程控制的设置，请参阅 <a class="reference external" href="https://sw.kovidgoyal.net/kitty/remote-control/">kitty 的远程控制手册</a>。</p>
+</section>
+<section id="pair-programming-on-macos">
+<span id="share-a-mac-with-multiple-keyboards"></span><span id="keyboard-sharing"></span><h2>macOS 上的结对编程<a class="headerlink" href="#pair-programming-on-macos" title="链接到此标题。">¶</a></h2>
+<p>Silkie 启动时结对编程处于关闭状态。选择 <strong>Shell → Pair Programming（结对编程）</strong> 即可开启。菜单项上的勾号表示该模式已开启。</p>
+<ol class="arabic simple">
+<li><p>点击第一位使用者的窗格，选择 <strong>Shell → Assign Keyboard to Pane…（将键盘分配给窗格）</strong>，然后在对方的键盘上按空格键。Silkie 会用这次按键完成分配。macOS 可能会要求在 <strong>系统设置 → 隐私与安全性</strong> 中授予 <strong>输入监控</strong> 权限。</p></li>
+<li><p>选中第二位使用者的目标窗格，用对方的键盘重复分配。可以选择同一个窗格，也可以选择另一个可见窗格，包括另一个 Silkie 窗口中的窗格。</p></li>
+<li><p>如需更改已登记键盘的焦点，点击目标窗格，再打开 <strong>Shell</strong> 菜单。每个已登记的键盘都有类似 <strong>Keyboard 1 Focus（键盘 1 焦点）</strong> 的菜单项。键盘分配到该窗格时，菜单项会显示勾号。勾选可将键盘移到所选窗格，取消勾选可清除焦点并保留登记。一个窗格可以同时勾选多个键盘。</p></li>
+<li><p>取消勾选 <strong>Shell → Pair Programming（结对编程）</strong> 即可清除所有分配并恢复普通的键盘焦点。</p></li>
+</ol>
+<p>每个已登记的键盘独立保留目标窗格、修饰键和重复按键状态。使用共享指针点击其他窗格时，这些分配会保持原样。使用 <strong>Assign Keyboard to Pane…（将键盘分配给窗格）</strong> 或用已配对的全屏指针点击窗格后，Silkie 开始捕获键盘输入。在分配或使用已分配键盘期间，Silkie 的终端窗格只接收已登记键盘的输入。目标窗格隐藏、原生文本输入框获得焦点或切换到其他应用时，输入会暂停。安全键盘输入也会暂停捕获。清除焦点后，键盘会暂停向终端窗格输入，直到重新获得焦点或关闭结对编程。关闭窗格会清除其键盘的焦点。断开键盘连接会移除对应的菜单项。</p>
+<p>Runrist 使用第一个键盘处理普通命令和提示。同一窗格中的其他键盘可以用各自的光标和选区编辑可见文档。访客可以输入、删除、用方向键移动，也可以按住 Shift 再用方向键选择文本。每位使用者也可以打开独立的 Runrist 窗格来使用完整的编辑功能。共享输入使用 macOS 当前的键盘布局，并支持布局中的死键。输入法等功能可以在普通键盘焦点下使用。</p>
+<p>在 Silkie 中开启结对编程后，Runrist 即可接收参与者的输入。Shell 菜单统一控制所有窗格的会话。</p>
+<section id="input-trial-and-full-screen-pointers">
+<h3>输入试用与全屏指针<a class="headerlink" href="#input-trial-and-full-screen-pointers" title="链接到此标题。">¶</a></h3>
+<p>开启结对编程后，选择 <strong>Shell → Input Trial…（输入试用）</strong> 或按 <strong>Control-Option-Shift-I</strong>。按键、移动或点击鼠标，或者使用数位笔，即可查看最近操作的设备。面板会在键盘示意图上高亮按住的键，并显示鼠标移动、鼠标按键以及笔的位置和压力。</p>
+<p>可以使用任意鼠标操作两个设备选择框。在任意键盘上，按 <strong>左</strong> 或 <strong>右</strong> 选择键盘，按 <strong>上</strong> 或 <strong>下</strong> 选择鼠标。选择 <strong>Pair（配对）</strong> 或按 <strong>Return</strong> 配对。如果所选键盘已经配对了鼠标，两只鼠标会交换各自的分配。选择 <strong>Unpair（解除配对）</strong> 或按 <strong>Delete</strong> 可清除所选鼠标的分配。按 <strong>Escape</strong> 关闭面板。</p>
+<p>选择设备后，勾选 <strong>Unused keyboard（不使用此键盘）</strong> 或 <strong>Unused mouse（不使用此鼠标）</strong>，即可将其从配对中排除。可用 <strong>Option-K</strong> 和 <strong>Option-M</strong> 切换勾选状态。标记为不使用时，设备的配对会解除；如果设备是键盘，也会清除其窗格焦点。取消勾选后，可以重新为设备配对。这两类设备仍会在输入试用中响应。面板会显示尚待配对的键盘和鼠标数量，并在所有使用中的设备都配对后给出提示。</p>
+<p>在窗口模式下或打开输入试用面板时，Silkie 使用 macOS 的共享指针。全屏结对编程时，每只正在使用的相对定位 HID 鼠标在当前 Silkie 窗口中有独立指针。如果没有此类鼠标在使用，Silkie 会保留共享指针。通过已配对的指针点击某个窗格，会把对应键盘的焦点设置到该窗格。终端鼠标协议只传递一条鼠标事件流，因此按住按钮的鼠标会独占当前拖动操作，其他指针仍可移动。数位笔沿用现有的数位板输入方式。</p>
+</section>
+<section id="keyboard-participant-reports">
+<h3>键盘参与者报告<a class="headerlink" href="#keyboard-participant-reports" title="链接到此标题。">¶</a></h3>
+<p>终端程序可以通过 <code class="docutils literal notranslate"><span class="pre">keyboard-participants.1</span></code> 能力为自己的窗格订阅附带参与者标识符的输入。用 <code class="docutils literal notranslate"><span class="pre">OSC</span> <span class="pre">777;keyboard-participants;v=1:op=mode</span> <span class="pre">ST</span></code> 查询或设置订阅，可追加 <code class="docutils literal notranslate"><span class="pre">:mode=0</span></code> 或 <code class="docutils literal notranslate"><span class="pre">:mode=1</span></code>。终端会回复订阅状态。macOS 上的 <code class="docutils literal notranslate"><span class="pre">op=query:id=N</span></code> 查询会返回 <code class="docutils literal notranslate"><span class="pre">op=cap:id=N:caps=1:mode=M</span></code>。</p>
+<p>订阅报告后，程序便可接收使用者通过结对编程分配的键盘输入。终端先发送 <code class="docutils literal notranslate"><span class="pre">op=reset</span></code>，再为已分配到窗格的各键盘发送 <code class="docutils literal notranslate"><span class="pre">op=join:participant=N</span></code>。重新分配时，参与者在会话中的标识符不变，旧窗格收到 <code class="docutils literal notranslate"><span class="pre">op=leave</span></code>，新窗格收到 <code class="docutils literal notranslate"><span class="pre">op=join</span></code>。这些报告不包含硬件标识符。按键事件使用 <code class="docutils literal notranslate"><span class="pre">op=key:participant=N:data=BASE64</span></code>。载荷为一条完整的 <a class="reference external" href="https://sw.kovidgoyal.net/kitty/keyboard-protocol/">kitty 键盘报告</a>，包含可用的事件类型、备用按键和关联文本。</p>
+<p>关闭报告时，每个窗格接收其请求的普通终端输入。常规终端焦点报告仍表示窗口和窗格的焦点。共享窗格中的程序可以通过参与者报告追踪已分配的使用者。传输和重置规则见 <a class="reference internal" href="extension-framing.html"><span class="doc">OSC 777 扩展封装</span></a>。</p>
+</section>
 </section>
 <section id="kill-an-unresponsive-window">
 <h2>终止无响应的窗口<a class="headerlink" href="#kill-an-unresponsive-window" title="链接到此标题。">¶</a></h2>
 <p>Silkie 添加了 <code class="docutils literal notranslate"><span class="pre">kill_window</span></code> 操作。它向前台进程组和 shell 发送 <code class="docutils literal notranslate"><span class="pre">SIGKILL</span></code>，然后关闭当前终端窗口。程序不再响应时可使用此操作；被终止的程序无法保存状态。</p>
-<p>To bind the action in <code class="docutils literal notranslate"><span class="pre">silkie.conf</span></code>:</p>
+<p>在 <code class="docutils literal notranslate"><span class="pre">silkie.conf</span></code> 中绑定该操作:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="nb">map</span> <span class="n">kitty_mod</span><span class="o">+</span><span class="n">k</span> <span class="n">kill_window</span>
 </pre></div>
 </div>
@@ -410,7 +451,13 @@ active pane without resetting the existing split arrangement.</p>
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">窗口操作</a><ul>
-<li><a class="reference internal" href="#split-a-pane-vertically">Split a pane vertically</a></li>
+<li><a class="reference internal" href="#split-a-pane">拆分窗格</a></li>
+<li><a class="reference internal" href="#upgrade-a-running-silkie-instance">升级正在运行的 Silkie 实例</a></li>
+<li><a class="reference internal" href="#pair-programming-on-macos">macOS 上的结对编程</a><ul>
+<li><a class="reference internal" href="#input-trial-and-full-screen-pointers">输入试用与全屏指针</a></li>
+<li><a class="reference internal" href="#keyboard-participant-reports">键盘参与者报告</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#kill-an-unresponsive-window">终止无响应的窗口</a></li>
 </ul>
 </li>

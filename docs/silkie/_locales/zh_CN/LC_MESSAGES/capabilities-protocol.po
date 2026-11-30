@@ -221,11 +221,11 @@ msgstr "多路复用器将重置请求应用于发出请求的窗格，再重新
 
 #: docs/capabilities-protocol.rst:57
 msgid ""
-"The ``a11y.1`` entry advertises image placement annotations, ``a11y.2`` adds text annotations "
-"and announcements, and ``speech.1`` advertises native speech requests. See :doc:`accessibility` "
-"for these protocols."
+"The ``a11y.1`` entry advertises image placement and text annotations, announcements, graphic glyph "
+"descriptions and reading order, and editor views. ``speech.1`` advertises native speech requests. "
+"See :doc:`accessibility` for these protocols."
 msgstr ""
-"``a11y.1`` 表示支持图像放置注释，``a11y.2`` 增加文本注释和播报，"
+"``a11y.1`` 表示支持图像放置注释、文本注释、播报、图形字形描述和阅读顺序，以及编辑器视图。"
 "``speech.1`` 表示支持调用系统语音合成。协议详见 :doc:`accessibility`。"
 
 msgid "Graphics feature queries"

@@ -75,3 +75,7 @@ msgstr ""
 #: docs/silkie/reference.rst:44
 msgid "Accessibility"
 msgstr "无障碍功能"
+
+#: docs/silkie/reference.rst:4
+msgid "The :ref:`feature list <features>` describes what Silkie adds to kitty. This reference documents the extensions' escape sequences, fields, units, replies, configuration, and platform support."
+msgstr ":ref:`功能列表 <features>` 介绍 Silkie 在 kitty 基础上增添的功能。本参考手册说明扩展的转义序列、字段、单位、回复、配置和平台支持情况。"

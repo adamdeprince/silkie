@@ -59,6 +59,7 @@ from .fast_data_types import (
     set_use_os_log,
 )
 from .fonts.render import dump_font_debug, set_font_family
+from .live_upgrade import Takeover, incoming_takeover
 from .logout_session import (
     RestoredSnapshot,
     finish_restore,
@@ -142,6 +143,8 @@ def get_macos_shortcut_for(func_map: dict[tuple[str, ...], list[SingleKey]], def
         alt_mods = GLFW_MOD_ALT, GLFW_MOD_ALT | GLFW_MOD_SHIFT
         # Reverse list so that later defined keyboard shortcuts take priority over earlier defined ones
         for candidate in reversed(candidates):
+            if candidate.is_native:
+                continue
             if candidate.mods in alt_mods:
                 # Option based shortcuts dont work in the global menubar,
                 # presumably because Apple reserves them for IME, see
@@ -219,7 +222,7 @@ def set_cocoa_global_shortcuts(opts: Options) -> dict[str, SingleKey]:
             'previous_tab',
             'next_tab',
             'new_tab',
-            'new_window',
+            'split_pane_horizontally',
             'split_pane_vertically',
             'close_window',
             'kill_window',
@@ -320,7 +323,7 @@ def logout_snapshot_to_restore(opts: Options, args: CLIOptions) -> RestoredSnaps
     return None
 
 
-def _run_app(opts: Options, args: CLIOptions, bad_lines: Sequence[BadLine] = (), talk_fd: int = -1) -> None:
+def _run_app(opts: Options, args: CLIOptions, bad_lines: Sequence[BadLine] = (), talk_fd: int = -1, takeover: Takeover | None = None) -> None:
     global _is_panel_kitten
     _is_panel_kitten = run_app.cached_values_name == 'panel'
     if _is_panel_kitten and run_app.layer_shell_config and run_app.layer_shell_config.output_name in ('list', 'listjson'):
@@ -341,8 +344,10 @@ def _run_app(opts: Options, args: CLIOptions, bad_lines: Sequence[BadLine] = (),
         grab_keyboard(True)
     with cached_values_for(run_app.cached_values_name) as cached_values:
         startup_session_error: tuple[Exception, str] | None = None
-        restored = None if _is_panel_kitten else logout_snapshot_to_restore(opts, args)
-        if restored is not None and restored.sessions:
+        restored = None if _is_panel_kitten or takeover is not None else logout_snapshot_to_restore(opts, args)
+        if takeover is not None:
+            startup_sessions = (takeover.first_session,)
+        elif restored is not None and restored.sessions:
             startup_sessions = restored.sessions
         else:
             try:
@@ -359,7 +364,7 @@ def _run_app(opts: Options, args: CLIOptions, bad_lines: Sequence[BadLine] = (),
                     pos_x, pos_y = cached_values.get('window-pos', (None, None))
             if startup_sessions and startup_sessions[0].os_window_position is not None:
                 pos_x, pos_y = startup_sessions[0].os_window_position
-            if args.position:
+            if args.position and takeover is None:
                 from .launch import parse_os_window_position
 
                 pos_x, pos_y = parse_os_window_position(args.position)
@@ -372,6 +377,8 @@ def _run_app(opts: Options, args: CLIOptions, bad_lines: Sequence[BadLine] = (),
         # Remember the maximized state from the previous session, if enabled and no size is specified in the session.
         if window_state is None and opts.remember_window_size and not (startup_sessions and startup_sessions[0].os_window_size):
             window_state = cached_values.get('window-state') or None
+        if takeover is not None:
+            window_state = takeover.first_session.os_window_state
         wstate = parse_os_window_state(window_state) if window_state is not None else None
 
         with startup_notification_handler(extra_callback=run_app.first_window_callback) as pre_show_callback:
@@ -389,8 +396,8 @@ def _run_app(opts: Options, args: CLIOptions, bad_lines: Sequence[BadLine] = (),
                 y=pos_y,
                 native_host=not run_app.layer_shell_config and native_tabs_active(),
             )
-        boss = Boss(opts, args, cached_values, global_shortcuts, talk_fd)
-        boss.start(window_id, startup_sessions)
+        boss = Boss(opts, args, cached_values, global_shortcuts, talk_fd, takeover)
+        boss.start(window_id, startup_sessions, takeover)
         if restored is not None:
             try:
                 finish_restore(restored.path)
@@ -422,13 +429,13 @@ class AppRunner:
         self.layer_shell_config: LayerShellConfig | None = None
         self.initial_window_size_func = initial_window_size_func
 
-    def __call__(self, opts: Options, args: CLIOptions, bad_lines: Sequence[BadLine] = (), talk_fd: int = -1) -> None:
+    def __call__(self, opts: Options, args: CLIOptions, bad_lines: Sequence[BadLine] = (), talk_fd: int = -1, takeover: Takeover | None = None) -> None:
         theme_colors.refresh()
         theme_colors.patch_opts(opts, args.debug_rendering)
         set_options(opts, is_wayland(), args.debug_rendering, args.debug_font_fallback)
         try:
             set_font_family(opts, add_builtin_nerd_font=True)
-            _run_app(opts, args, bad_lines, talk_fd)
+            _run_app(opts, args, bad_lines, talk_fd, takeover)
         finally:
             set_options(None)
             free_font_data()  # must free font data before glfw/freetype/fontconfig/opengl etc are finalized
@@ -623,6 +630,11 @@ def set_locale() -> None:
 
 
 def kitty_main(called_from_panel: bool = False) -> None:
+    with incoming_takeover() as takeover:
+        run_kitty_main(called_from_panel, takeover)
+
+
+def run_kitty_main(called_from_panel: bool, takeover: Takeover | None) -> None:
     running_in_kitty(True)
 
     args = sys.argv[1:]
@@ -658,7 +670,10 @@ def kitty_main(called_from_panel: bool = False) -> None:
         if si_data:
             talk_fd = int(si_data)
 
-    if cli_opts.detach:
+    if takeover is not None:
+        talk_fd = takeover.talk_fd
+
+    if cli_opts.detach and takeover is None:
         if cli_opts.session == '-':
             from .session import PreReadSession
 
@@ -697,7 +712,7 @@ def kitty_main(called_from_panel: bool = False) -> None:
     try:
         with setup_profiling():
             # Avoid needing to launch threads to reap zombies
-            run_app(opts, cli_opts, bad_lines, talk_fd)
+            run_app(opts, cli_opts, bad_lines, talk_fd, takeover)
     finally:
         glfw_terminate()
         cleanup_ssh_control_masters()

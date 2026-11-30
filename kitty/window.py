@@ -105,6 +105,7 @@ from .fast_data_types import (
     update_window_visibility,
     wakeup_main_loop,
 )
+from .text_views import TextViews
 from .accessibility import TextAnnotations
 from .keys import keyboard_mode_name, mod_mask
 from .notifications import NotificationManager
@@ -883,6 +884,7 @@ class Window:
         watchers: Watchers | None = None,
         allow_remote_control: bool = False,
         remote_control_passwords: dict[str, Sequence[str]] | None = None,
+        restored_id: int = 0,
     ):
         if watchers:
             self.watchers = watchers
@@ -893,6 +895,7 @@ class Window:
         self.last_focused_at = 0.0
         self.is_focused: bool = False
         self.accessibility_annotations = TextAnnotations()
+        self.accessible_views = TextViews()
         self.accessibility_frame = (0, 0, 0, 0)
         self.progress = Progress()
         self.program_status = ProgramStatus()
@@ -924,7 +927,7 @@ class Window:
         self.child_title = self.default_title
         self.title_stack: Deque[str] = deque(maxlen=10)
         self.user_vars: dict[str, str] = {}
-        self.id: int = add_window(tab.os_window_id, tab.id, self.title)
+        self.id: int = add_window(tab.os_window_id, tab.id, self.title, restored_id)
         if not self.id:
             raise Exception(f'No tab with id: {tab.id} in OS Window: {tab.os_window_id} was found, or the window counter wrapped')
         self.clipboard_request_manager = ClipboardRequestManager(self.id)
@@ -1197,24 +1200,36 @@ class Window:
         ''')
     def find(self, query: str = '') -> None:
         from .find import open_find_bar
-        open_find_bar(self, query)
+        if query or not self.send_find_action('find'):
+            open_find_bar(self, query)
 
     @ac('sc', 'Move to the next match of Find, up the screen to older output, as in iTerm2. Opens Find when there is nothing to find.')
     def find_next(self) -> None:
         from .find import find_next
-        find_next(self, -1)
+        if not self.send_find_action('find-next'):
+            find_next(self, -1)
 
     @ac('sc', 'Move to the previous match of Find, down the screen to newer output. Opens Find when there is nothing to find.')
     def find_previous(self) -> None:
         from .find import find_next
-        find_next(self, 1)
+        if not self.send_find_action('find-previous'):
+            find_next(self, 1)
 
     @ac('sc', 'Find the selected text: it becomes what Find searches for')
     def find_selection(self) -> bool | None:
         from .find import use_selection_for_find
-        if not use_selection_for_find(self):
+        if not self.send_find_action('find-selection') and not use_selection_for_find(self):
             return True  # nothing selected, the key goes to the program
         return None
+
+    def send_find_action(self, name: str) -> bool:
+        from .find import bar_for
+        bar = bar_for(self, create=False)
+        if bar is not None and bar.visible and bar.window_id == self.id and (
+            bar.native_has_focus or (bar.prompt is not None and bar.prompt.focused)
+        ):
+            return False
+        return self.screen.send_application_action(name)
 
     @ac('sc', 'Close Find and remove its highlights')
     def find_close(self) -> None:
@@ -2095,6 +2110,7 @@ class Window:
             self.program_status_changed()
         if hasattr(self, 'accessibility_annotations'):
             self.accessibility_annotations.ranges.clear()
+            self.accessible_views.views.clear()
         # A reset clears the color stack, so the session color schemes, which
         # are associated with color stack entries, are cleared as well
         if self.session_color_schemes.clear():
@@ -2103,6 +2119,15 @@ class Window:
             self.progress.update(0)  # unset
             if (tab := self.tabref()) is not None:
                 tab.update_progress()
+
+    def accessibility_update_view(self, key: int, payload: str | None) -> str:
+        return self.accessible_views.update(self.screen, key, payload)
+
+    def reveal_accessible_offset(self, key: int, revision: int, offset: int) -> None:
+        self.accessible_views.prune(self.screen)
+        view = self.accessible_views.views.get(key)
+        if view and view['revision'] == revision and 0 <= offset <= len(view['text']):
+            self.screen.send_escape_code_to_child(ESC_OSC, f'777;a11y;v=1:op=reveal:view={key}:revision={revision}:offset={offset}')
 
     def accessibility_set_text(self, key: int, start: tuple[int, int], end: tuple[int, int], role: str, label: str) -> str:
         return self.accessibility_annotations.set(self.screen, key, start, end, role, label)
@@ -2635,10 +2660,10 @@ class Window:
         sts = get_options().strip_trailing_spaces
         strip_trailing_spaces = sts == 'always' or (sts == 'smart' and not self.screen.is_rectangle_select())
         lines = self.screen.text_for_selection(as_ansi, strip_trailing_spaces)
-        return ''.join(lines)
+        return ''.join(lines) or self.screen.application_selection or ''
 
     def has_selection(self) -> bool:
-        return self.screen.has_selection()
+        return bool(self.screen.application_selection) or self.screen.has_selection()
 
     def call_watchers(self, which: Iterable[Watcher], data: dict[str, Any]) -> None:
         boss = get_boss()
@@ -3072,9 +3097,11 @@ class Window:
     # actions {{{
 
     def _review_images(self, include_decorative: bool) -> None:
-        from .accessibility import image_review_text
+        from .accessibility import graphic_glyphs, image_review_text
         title = 'Review All Images' if include_decorative else 'Review Images'
-        text = image_review_text(self.screen.image_descriptions(), include_decorative)
+        glyphs = graphic_glyphs(self.screen)
+        text = image_review_text(self.screen.image_descriptions(), include_decorative,
+                                 glyph_descriptions=(g.description for g in glyphs.values() if g.description and (include_decorative or not g.decorative)))
         if not native_text_review(self.os_window_id, title, text):
             get_boss().display_scrollback(self, text, title=title, report_cursor=False)
 
@@ -3234,6 +3261,18 @@ class Window:
         text = self.text_for_selection()
         if text:
             set_clipboard_string(text)
+
+    @ac('cp', 'Send a Cut event to a subscribed application. Otherwise pass the key through.')
+    def cut_to_clipboard(self) -> bool:
+        return not self.screen.send_selection_action('cut')
+
+    @ac('cp', 'Send a Select All event to a subscribed application. Otherwise pass the key through.')
+    def select_all(self) -> bool:
+        return not self.screen.send_selection_action('select-all')
+
+    @ac('misc', 'Send a named application command to the subscribed program. Otherwise pass the key through.')
+    def application_action(self, name: str) -> bool:
+        return not self.screen.send_application_action(name)
 
     @ac('cp', 'Copy the selected text from the active window to the clipboard with ANSI formatting codes')
     def copy_ansi_to_clipboard(self) -> None:

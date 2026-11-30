@@ -440,10 +440,23 @@ reading_directions(Line *self, PyObject *unused UNUSED) {
         PyObject *result = PyBytes_FromStringAndSize(NULL, self->xnum);
         if (!result) return NULL;
         char *p = PyBytes_AS_STRING(result);
-        for (index_type i = 0; i < self->xnum; i++) p[i] = self->cpu_cells[i].reading_direction;
+        for (index_type i = 0; i < self->xnum; i++) p[i] = self->cpu_cells[i].reading_direction | (self->cpu_cells[i].reading_break << 3);
         return result;
     }
     Py_RETURN_NONE;
+}
+
+static PyObject *
+reading_link(Line *self, PyObject *arg) {
+#define reading_link_doc "Absolute address or physical relative displacement and hard-break flag for a column"
+    const size_t x = PyLong_AsSize_t(arg);
+    if (PyErr_Occurred()) return NULL;
+    if (x >= self->xnum) { PyErr_SetString(PyExc_IndexError, "Column out of bounds"); return NULL; }
+    const CPUCell *c = self->cpu_cells + x;
+    if (c->reading_direction < 6) Py_RETURN_NONE;
+    const long long u = c->reading_x, v = c->reading_y;
+    return Py_BuildValue("(LLO)", c->reading_x_negative ? -u : u, c->reading_y_negative ? -v : v,
+        c->reading_break ? Py_True : Py_False);
 }
 
 static PyObject *
@@ -1358,6 +1371,7 @@ static PyMethodDef methods[] = {
         METHOD(clear_text, METH_VARARGS) METHOD(copy_char, METH_VARARGS) METHOD(set_char, METH_VARARGS) METHOD(set_attribute, METH_VARARGS)
             METHOD(as_ansi, METH_NOARGS) METHOD(last_char_has_wrapped_flag, METH_NOARGS) METHODB(set_wrapped_flag, METH_O),
     METHOD(hyperlink_ids, METH_NOARGS) METHOD(width, METH_O) METHOD(url_start_at, METH_O) METHOD(url_end_at, METH_VARARGS) METHOD(sprite_at, METH_O)
+    METHOD(reading_link, METH_O)
     METHOD(reading_directions, METH_NOARGS)
     METHOD(cell_tile_offset, METH_O)
     METHOD(accessible_cell, METH_O)

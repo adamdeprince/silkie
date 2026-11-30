@@ -174,6 +174,7 @@ typedef struct _GLFWwindowNS {
 
     // The text input filter callback
     GLFWcocoatextinputfilterfun textInputFilterCallback;
+    GLFWeditactionfun editActionCallback;
     // The toggle fullscreen intercept callback
     GLFWcocoatogglefullscreenfun toggleFullscreenCallback;
     // Dead key state
@@ -212,6 +213,7 @@ typedef struct _GLFWTabletToolNS {
 } _GLFWTabletToolNS;
 
 typedef struct _GLFWlibraryNS {
+    bool pairProgrammingEnabled;
     CGEventSourceRef eventSource;
     id delegate;
     bool finishedLaunching;
@@ -306,6 +308,35 @@ void _glfwRequestRenderFrame(_GLFWwindow *w);
 void _glfwDispatchTickCallback(void);
 void _glfwCocoaPostEmptyEvent(void);
 void _glfwCocoaFreeKeyboardText(void);
+bool _glfwCocoaCapturingKeyboardDevices(void);
+void _glfwCocoaSuspendKeyboardDevices(void);
+void glfwCocoaStopKeyboardDevices(void);
+void glfwCocoaToggleInputTrial(void);
+const char *_glfwCocoaStartPairingHID(bool request_permission);
+bool _glfwCocoaInputTrialVisible(void);
+bool _glfwCocoaInputTrialHasFocus(void);
+void _glfwCocoaTrialKeyboard(uint64_t participant, uint16_t key, bool down);
+typedef void (*_GLFWtrialkeyboardfun)(uint64_t participant, bool unused, void *context);
+void _glfwCocoaVisitTrialKeyboards(_GLFWtrialkeyboardfun callback, void *context);
+bool _glfwCocoaTrialKeyboardAvailable(uint64_t participant);
+void _glfwCocoaSetTrialKeyboardUnused(uint64_t participant, bool unused);
+void _glfwCocoaUnpairKeyboard(uint64_t participant);
+void _glfwCocoaPairingMouseValue(IOHIDDeviceRef device, IOHIDElementRef element, CFIndex value);
+void _glfwCocoaPairingDeviceRemoved(IOHIDDeviceRef device, uint64_t participant);
+void _glfwCocoaUpdatePairPointers(void);
+void _glfwCocoaSuspendPairPointers(void);
+void _glfwCocoaClosePairing(void);
+bool _glfwCocoaPairPointersEligible(void);
+void _glfwCocoaSuspendPairPointerWindow(_GLFWwindow *window);
+bool _glfwCocoaPairPointerPosition(_GLFWwindow *window, double *x, double *y);
+#ifdef __OBJC__
+NSEvent *_glfwCocoaFilterPairPointerEvent(NSEvent *event);
+NSUInteger _glfwCocoaPairPointerFlags(uint64_t participant);
+int _glfwCocoaTranslateModifierFlags(NSUInteger flags);
+#endif
+void _glfwCocoaTranslateKeyboardDeviceKey(
+    uint16_t virtual_key, unsigned long flags, UInt32 *dead_key_state, int action,
+    uint64_t target, uint64_t participant, GLFWkeyboarddevicefun callback);
 
 uint32_t vk_to_unicode_key_with_current_layout(uint16_t keycode);
 void _glfwCocoaUpdateColorSpaceForSurface(_GLFWwindow *window);

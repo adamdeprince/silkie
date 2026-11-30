@@ -154,7 +154,7 @@ native_ui_cocoa_speech_sound(id_type pane, const char *name) {
 }
 - (instancetype)initWithView:(NSView *)parent;
 - (void)update:(NSDictionary *)data;
-- (NSNumber *)paneID;
+- (id)paneID;
 @end
 
 @implementation SilkieAccessiblePane
@@ -174,7 +174,7 @@ native_ui_cocoa_speech_sound(id_type pane, const char *name) {
     [super dealloc];
 }
 
-- (NSNumber *)paneID { return pane[@"id"]; }
+- (id)paneID { return pane[@"view"] ? @[pane[@"id"], pane[@"view"]] : pane[@"id"]; }
 - (NSString *)accessibilityIdentifier { return [NSString stringWithFormat:@"silkie-pane-%@", self.paneID]; }
 - (id)accessibilityParent { return [parent pointerAtIndex:0]; }
 - (NSString *)accessibilityRole { return NSAccessibilityTextAreaRole; }
@@ -186,7 +186,41 @@ native_ui_cocoa_speech_sound(id_type pane, const char *name) {
     if (self.isAccessibilityFocused && [value isKindOfClass:[NSString class]]) [view setAccessibilityValue:value];
 }
 - (NSInteger)accessibilityNumberOfCharacters { return (NSInteger)text.length; }
-- (NSRange)accessibilityVisibleCharacterRange { return NSMakeRange(0, text.length); }
+- (NSRange)accessibilityVisibleCharacterRange {
+    NSArray *v = array_of(pane, @"visible");
+    return v.count == 2 ? [self rangeFrom:v[0] to:v[1]] : NSMakeRange(0, text.length);
+}
+
+- (BOOL)revealOffset:(NSUInteger)offset {
+    if (!pane[@"view"] || offset >= utf16Offsets.count) return NO;
+    call_boss(reveal_accessible_offset, "KKKK", [pane[@"id"] unsignedLongLongValue],
+              [pane[@"view"] unsignedLongLongValue], [pane[@"revision"] unsignedLongLongValue], (unsigned long long)offset);
+    return YES;
+}
+
+- (void)setAccessibilityVisibleCharacterRange:(NSRange)range {
+    if (!pane[@"view"] || range.location > text.length) return;
+    NSUInteger index = [utf16Offsets indexOfObject:@(range.location) inSortedRange:NSMakeRange(0, utf16Offsets.count)
+                        options:NSBinarySearchingInsertionIndex usingComparator:^NSComparisonResult(NSNumber *a, NSNumber *b) {
+                            return [a compare:b];
+                        }];
+    [self revealOffset:index];
+}
+
+- (NSArray *)accessibilityCustomActions {
+    NSArray *v = array_of(pane, @"visible");
+    if (v.count != 2) return nil;
+    NSMutableArray *actions = [NSMutableArray array];
+    // Use target/selector so an assistive client chooses when to scroll the editor.
+    if ([v[0] unsignedIntegerValue] > 0)
+        [actions addObject:[[[NSAccessibilityCustomAction alloc] initWithName:@"Show previous text" target:self selector:@selector(showPreviousText)] autorelease]];
+    if ([v[1] unsignedIntegerValue]+1 < utf16Offsets.count)
+        [actions addObject:[[[NSAccessibilityCustomAction alloc] initWithName:@"Show next text" target:self selector:@selector(showNextText)] autorelease]];
+    return actions;
+}
+- (BOOL)showPreviousText { return [self revealOffset:[pane[@"visible"][0] unsignedIntegerValue]-1]; }
+- (BOOL)showNextText { return [self revealOffset:MIN(utf16Offsets.count-1, [pane[@"visible"][1] unsignedIntegerValue]+1)]; }
+
 
 - (NSUInteger)indexForOffset:(NSNumber *)offset {
     const NSUInteger n = offset.unsignedIntegerValue;
@@ -258,8 +292,31 @@ native_ui_cocoa_speech_sound(id_type pane, const char *name) {
     return r.count == 4 ? [self screenRect:NSMakeRect([r[0] doubleValue], [r[1] doubleValue], [r[2] doubleValue], [r[3] doubleValue])] : NSZeroRect;
 }
 
+- (NSRect)glyphFrame:(NSArray *)glyph {
+    NSArray *f = pane[@"frame"];
+    return [self screenRect:NSMakeRect([f[0] doubleValue]+[glyph[2] doubleValue],
+                                       [f[1] doubleValue]+[glyph[3] doubleValue],
+                                       [glyph[4] doubleValue], [glyph[5] doubleValue])];
+}
+
+- (NSRange)accessibilityRangeForPosition:(NSPoint)point {
+    for (NSArray *g in array_of(pane, @"rects")) {
+        if (NSPointInRect(point, [self glyphFrame:g])) return [self rangeFrom:g[0] to:g[1]];
+    }
+    return pane[@"view"] ? NSMakeRange(NSNotFound, 0) : [super accessibilityRangeForPosition:point];
+}
+
 - (NSRect)accessibilityFrameForRange:(NSRange)range {
     if (range.location > text.length) return NSZeroRect;
+    if (pane[@"view"]) {
+        NSRect bounds = NSZeroRect;
+        for (NSArray *g in array_of(pane, @"rects")) {
+            NSRange span = [self rangeFrom:g[0] to:g[1]];
+            if (NSIntersectionRange(span, range).length || (!range.length && (range.location == span.location ||
+                    NSLocationInRange(range.location, span)))) bounds = NSUnionRect(bounds, [self glyphFrame:g]);
+        }
+        return bounds;
+    }
     NSArray *r = array_of(pane, @"frame"), *rows = array_of(pane, @"rows");
     if (r.count != 4 || !rows.count) return NSZeroRect;
     NSArray *cells = array_of(pane, @"cells");
@@ -341,7 +398,7 @@ native_ui_cocoa_accessibility_update(OSWindow *w, PyObject *panes) {
         for (SilkieAccessiblePane *item in old) byID[item.paneID] = item;
         NSMutableArray *children = [NSMutableArray array];
         for (NSDictionary *data in ns_from_python(panes)) {
-            SilkieAccessiblePane *item = byID[data[@"id"]];
+            SilkieAccessiblePane *item = byID[data[@"view"] ? @[data[@"id"], data[@"view"]] : data[@"id"]];
             if (!item) item = [[[SilkieAccessiblePane alloc] initWithView:view] autorelease];
             [item update:data];
             [children addObject:item];

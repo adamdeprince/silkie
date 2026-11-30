@@ -535,3 +535,63 @@ msgstr ""
 "启用可选模式前先查询支持情况；未收到回复时应设置超时，并为不支持的功能保留回退方案。OSC 777 能力注册表覆盖其选择器族；图形格式、SGR "
 "扩展和其他协议分别在自身规范中规定探测方法。退出或挂起时，按协议要求关闭自己启用的模式。还需考虑远程连接和多路复用器：应用实际可用的能力取决于通向终端的完整路径。"
 
+
+#: docs/silkie/developer-guide.rst:104
+msgid "Each link below opens a Silkie specification with wire formats, replies, and implementation details. See the :ref:`feature list <features>` for desktop features and tools, and the :doc:`reference` for the full manuals."
+msgstr "下表链接到 Silkie 的协议规范，其中包含传输格式、回复和实现细节。桌面功能和工具见 :ref:`功能列表 <features>`，完整手册见 :doc:`reference`。"
+
+#: docs/silkie/developer-guide.rst:119
+msgid ":doc:`tablet-protocol`, :doc:`scroll-protocol`, :doc:`gesture-protocol`, :doc:`haptic-protocol`, :ref:`keyboard participant reports <keyboard-sharing>`"
+msgstr ":doc:`tablet-protocol`、:doc:`scroll-protocol`、:doc:`gesture-protocol`、:doc:`haptic-protocol`、:ref:`键盘参与者报告 <keyboard-sharing>`"
+
+#: docs/silkie/developer-guide.rst:123
+msgid ":doc:`vector-protocol`, :doc:`ink-protocol`, :doc:`gpu-surface-protocol`"
+msgstr ":doc:`vector-protocol`、:doc:`ink-protocol`、:doc:`gpu-surface-protocol`"
+
+#: docs/silkie/developer-guide.rst:125
+msgid "Raster images"
+msgstr "栅格图像"
+
+#: docs/silkie/developer-guide.rst:126
+msgid ":doc:`packed-image-protocol`, :doc:`palette-image-protocol`, :doc:`precision-image-protocol`, :doc:`image-tiling`"
+msgstr ":doc:`packed-image-protocol`、:doc:`palette-image-protocol`、:doc:`precision-image-protocol`、:doc:`image-tiling`"
+
+#: docs/silkie/developer-guide.rst:128
+msgid "kitty graphics"
+msgstr "kitty 图形协议"
+
+#: docs/silkie/developer-guide.rst:133
+msgid "Fonts and writing directions"
+msgstr "字体与书写方向"
+
+#: docs/silkie/developer-guide.rst:134
+msgid ":doc:`font-protocol`, :doc:`flow-protocol`"
+msgstr ":doc:`font-protocol`、:doc:`flow-protocol`"
+
+#: docs/silkie/developer-guide.rst:136
+msgid "Accessibility and app controls"
+msgstr "无障碍与应用操作"
+
+#: docs/silkie/developer-guide.rst:137
+msgid ":doc:`accessibility`, :doc:`selection-protocol`, :doc:`application-actions-protocol`"
+msgstr ":doc:`accessibility`、:doc:`selection-protocol`、:doc:`application-actions-protocol`"
+
+#: docs/silkie/developer-guide.rst:139
+msgid "Native screen readers, menu commands, and kitty clipboard"
+msgstr "原生屏幕阅读器、菜单命令和 kitty 剪贴板协议"
+
+#: docs/silkie/developer-guide.rst:144
+msgid ":doc:`display-protocol`, :doc:`latency-protocol`, :doc:`frame-protocol`, :doc:`spatial-protocol`"
+msgstr ":doc:`display-protocol`、:doc:`latency-protocol`、:doc:`frame-protocol`、:doc:`spatial-protocol`"
+
+#: docs/silkie/developer-guide.rst:147
+msgid "Remote sessions"
+msgstr "远程会话"
+
+#: docs/silkie/developer-guide.rst:148
+msgid ":doc:`notification-routing`, :doc:`ssh-agent-protocol`"
+msgstr ":doc:`notification-routing`、:doc:`ssh-agent-protocol`"
+
+#: docs/silkie/developer-guide.rst:149
+msgid "kitty desktop notifications and the SSH agent protocol"
+msgstr "kitty 桌面通知与 SSH 代理协议"

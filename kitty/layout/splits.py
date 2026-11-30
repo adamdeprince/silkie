@@ -7,12 +7,12 @@ from typing import Any, Optional, TypedDict, Union
 
 from kitty.borders import BorderColor
 from kitty.conf.utils import to_bool
-from kitty.fast_data_types import BOTTOM_EDGE, LEFT_EDGE, RIGHT_EDGE, TOP_EDGE
+from kitty.fast_data_types import BOTTOM_EDGE, LEFT_EDGE, RIGHT_EDGE, TOP_EDGE, Region
 from kitty.types import Edges, NeighborsMap, WindowGeometry, WindowMapper, WindowResizeDragData
 from kitty.typing_compat import EdgeLiteral, WindowType
 from kitty.window_list import WindowGroup, WindowList
 
-from .base import BorderLine, DragOverlayMode, Layout, LayoutOpts, fractional_resize_steps, lgd, window_geometry_from_layouts
+from .base import BorderLine, DragOverlayMode, Layout, LayoutOpts, fractional_resize_steps, lgd, outer_region_of, window_geometry_from_layouts
 
 
 def child_axis_units(child: 'Pair | int | None', horizontal: bool) -> int:
@@ -716,6 +716,47 @@ class Splits(Layout):
     @pairs_root.setter
     def pairs_root(self, root: Pair) -> None:
         self._pairs_root = root
+
+    def adopt_tiled_geometry(self, windows: WindowList) -> None:
+        """Build a splits tree from the pane boundaries of another tiled layout."""
+        panes = []
+        for group in windows.iter_all_layoutable_groups():
+            if group.allocated_geometry is None:
+                return
+            rect = outer_region_of(group.allocated_geometry)
+            if not rect.width or not rect.height:
+                return
+            panes.append((group.id, rect))
+
+        def build(panes: list[tuple[int, Region]]) -> Pair | int | None:
+            if len(panes) == 1:
+                return panes[0][0]
+            for horizontal in (True, False):
+                spans = sorted(
+                    (r.left, r.left + r.width, gid, r) if horizontal else (r.top, r.top + r.height, gid, r)
+                    for gid, r in panes
+                )
+                start, end = spans[0][0], max(span[1] for span in spans)
+                edge = spans[0][1]
+                cuts = []
+                for i, (lo, hi, _, _) in enumerate(spans[1:], 1):
+                    if edge <= lo:
+                        cut = (edge + lo) / 2
+                        cuts.append((abs(2 * i - len(spans)), i, cut))
+                    edge = max(edge, hi)
+                if cuts:
+                    _, i, cut = min(cuts)
+                    one = build([(gid, r) for _, _, gid, r in spans[:i]])
+                    two = build([(gid, r) for _, _, gid, r in spans[i:]])
+                    if one is not None and two is not None:
+                        pair = Pair(horizontal)
+                        pair.one, pair.two = one, two
+                        pair.bias = (cut - start) / (end - start)
+                        return pair
+            return None
+
+        if len(panes) > 1 and isinstance(root := build(panes), Pair):
+            self.pairs_root = root
 
     def remove_windows(self, *windows_to_remove: int) -> None:
         if self.layout_opts.proportional and len(windows_to_remove) > 1:

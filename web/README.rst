@@ -17,8 +17,8 @@ the cross-compilation targets::
    rustup target add wasm32-unknown-unknown i686-unknown-linux-musl
 
 Keep the game checkouts beside Silkie as ``../silkie-sprint``,
-``../silkie-scramble``, ``../presidential``, ``../silkie-loophole``, and
-``../ground-stop``, then run::
+``../silkie-scramble``, ``../presidential``, ``../silkie-loophole``,
+``../ground-stop``, and ``../gobble-protocol``, then run::
 
    make browser-demo
    make browser-serve
@@ -35,10 +35,13 @@ The game links below the terminal open ``browser-demo.html?game=silkie-sprint``
 or the equivalent ``?game=silkie-scramble``, ``?game=presidential``,
 ``?game=silkie-loophole``, and ``?game=ground-stop`` in a dedicated terminal filling its window and
 launch the selected game automatically. Each game has separate persistent
-browser storage, so all five can run beside the homepage shell. Repeated clicks
+browser storage, so every game can run beside the homepage shell. Repeated clicks
 return to the existing game window. Only these allowlisted game names can auto-launch.
 Direct links work without going through the homepage. The Fullscreen button
 enters browser fullscreen after a click, as required by browsers.
+Use ``?game=gobble-protocol`` to launch the native multiplayer client, or type
+``gobble-protocol`` at the homepage prompt. The browser carries its binary
+messages to the public Gobble WebSocket through the guest console.
 Presidential opens its normal campaign menu and uses inline graphics without
 extra arguments; the other games receive ``--no-tempfile``. The guest includes
 Presidential's workspace crates and embedded data, and Loophole's and Ground

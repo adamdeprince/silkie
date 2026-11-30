@@ -113,8 +113,10 @@ Frames follow :doc:`extension-framing`. The default is ``inline=right``,
 
 * ``op=set:inline=DIRECTION:line=DIRECTION`` sets both writing axes. They
   must be perpendicular.
-* ``op=reading:next=DIRECTION`` changes the hint for subsequent writes.
-* ``op=query:id=N`` returns the current settings. Either setter also accepts
+* ``op=reading:next=TARGET`` sets the successor for each subsequent write.
+* ``op=link:x=X:y=Y:next=TARGET`` sets the successor on an existing leading cell.
+  Both operations accept the same target forms and can be mixed in one chain.
+* ``op=query:id=N`` returns the current settings. Each setter also accepts
   an optional request ID and replies with the resulting settings.
 
 A state reply has the following form::
@@ -124,3 +126,34 @@ A state reply has the following form::
 A hard reset, the shared extension reset, or a shell integration prompt mark
 restores the configured writing directions and automatic reading order. Existing characters retain their individual reading
 hints until overwritten or erased.
+
+Addressing the next glyph
+-------------------------
+
+Write a native character and then attach a successor directly to its leading
+cell with ``op=link``. The source and absolute target are zero-based logical
+pane columns and rows.
+This one-shot operation leaves the cursor and active writing hint alone.
+
+.. code-block:: sh
+
+    printf '\033]777;flow;v=1:op=link:x=9:y=1:next=absolute:next_x=2:next_y=5:break=1\033\\'
+
+Use ``next=relative`` for a signed physical displacement in cells, with
+positive x to the right and positive y down. For both operations,
+``next=relative:next_x=-1:next_y=0`` is exactly ``next=left``, in every
+pane orientation. Both forms step past the source glyph's continuation cells.
+Longer displacements are measured from the leading cell. A relative target
+travels with the source when it scrolls. For example::
+
+    printf '\033]777;flow;v=1:op=reading:next=relative:next_x=-1:next_y=0\033\\A'
+    printf '\033]777;flow;v=1:op=reading:next=absolute:next_x=4:next_y=2\033\\B'
+    printf '\033]777;flow;v=1:op=reading:next=auto\033\\'
+
+A state reply includes the active target and its optional line break.
+Unit displacements are reported by direction name. An absolute address
+refers to the current screen grid. The optional ``break=1`` inserts a line
+separator before the target in accessible text. Omit it for a soft wrap.
+A target can be a wide character's continuation or a cell containing graphic
+glyphs. Overwriting the source replaces its link. Missing or off-screen
+targets end the chain. A link to a previously visited glyph ends the read.

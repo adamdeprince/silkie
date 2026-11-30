@@ -215,6 +215,7 @@ from .utils import (
 from .window import CommandOutput, CwdRequest, Window, global_watchers
 
 if TYPE_CHECKING:
+    from .live_upgrade import Takeover
     from .fast_data_types import OSWindowSize
     from .rc.base import ResponseType
 # }}}
@@ -254,20 +255,23 @@ class OSWindowDict(TypedDict):
 
 
 class Atexit:
-    def __init__(self) -> None:
+    def __init__(self, fd: int = -1) -> None:
         self.worker: subprocess.Popen[bytes] | None = None
+        self.stream = os.fdopen(fd, 'wb') if fd >= 0 else None
+
+    @property
+    def fd(self) -> int:
+        return self.stream.fileno() if self.stream is not None else -1
 
     def _write_line(self, line: str) -> None:
         if '\n' in line:
             raise ValueError('Newlines not allowed in atexit arguments: {path!r}')
-        w = self.worker
-        if w is None:
-            w = self.worker = subprocess.Popen([kitten_exe(), '__atexit__'], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, close_fds=True)
-            assert w.stdin is not None
-            os.set_inheritable(w.stdin.fileno(), False)
-        assert w.stdin is not None
-        w.stdin.write((line + '\n').encode())
-        w.stdin.flush()
+        if self.stream is None:
+            self.worker = subprocess.Popen([kitten_exe(), '__atexit__'], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, close_fds=True)
+            assert self.worker.stdin is not None
+            self.stream = self.worker.stdin
+        self.stream.write((line + '\n').encode())
+        self.stream.flush()
 
     def unlink(self, path: str) -> None:
         self._write_line(f'unlink {path}')
@@ -439,6 +443,11 @@ class VisualSelect:
 
 
 class Boss:
+    def reveal_accessible_offset(self, pane: int, view: int, revision: int, offset: int) -> None:
+        window = self.window_id_map.get(pane)
+        if window is not None:
+            window.reveal_accessible_offset(view, revision, offset)
+
     def __init__(
         self,
         opts: Options,
@@ -446,9 +455,10 @@ class Boss:
         cached_values: dict[str, Any],
         global_shortcuts: dict[str, SingleKey],
         talk_fd: int = -1,
+        takeover: 'Takeover | None' = None,
     ):
         self.drag_resize_of_window = WindowResizeDrag()
-        self.atexit = Atexit()
+        self.atexit = Atexit(takeover.data['atexit_fd'] if takeover is not None else -1)
         set_layout_options(opts)
         self.clipboard = Clipboard()
         self.window_for_dispatch: Window | None = None
@@ -488,12 +498,20 @@ class Boss:
             self.allow_remote_control = 'n'
         self.listening_on: str = ''
         listen_fd = -1
-        if args.listen_on and self.allow_remote_control in ('y', 'socket', 'socket-only', 'password'):
+        if takeover is not None:
+            listen_fd, self.listening_on = takeover.listener
+            if listen_fd >= 0:
+                import atexit
+
+                atexit.register(os.close, listen_fd)
+        elif args.listen_on and self.allow_remote_control in ('y', 'socket', 'socket-only', 'password'):
             try:
                 listen_fd, self.listening_on = listen_on(args.listen_on, self.atexit)
             except Exception:
                 self.misc_config_errors.append(f'Invalid listen_on={args.listen_on}, ignoring')
                 log_error(self.misc_config_errors[-1])
+        self.talk_fd, self.listen_fd = talk_fd, listen_fd
+        self.talk_lock_fd = int(os.environ.pop('KITTY_SI_LOCK_FD', '-1')) if takeover is None else takeover.data['talk_lock_fd']
         self.child_monitor: ChildMonitor = ChildMonitor(
             self.on_child_death,
             DumpCommands(args) if args.dump_commands or args.dump_bytes else None,
@@ -545,17 +563,19 @@ class Boss:
         profile: Profile | None = None,
         native_tab_parent: int = 0,
         native_tab_location: str = 'last',
+        geometry_session: Session | None = None,
     ) -> int:
         profile = profile or profile_for_new_os_window()
+        window_spec = geometry_session or startup_session
         if os_window_id is None:
-            size_data = get_os_window_sizing_data(opts_for_size or sizing_options(profile), startup_session)
-            wclass = wclass or getattr(startup_session, 'os_window_class', None) or self.args.cls or app_class
-            wname = wname or getattr(startup_session, 'os_window_name', None) or self.args.name or wclass
-            wtitle = override_title or getattr(startup_session, 'os_window_title', None) or self.args.title
-            window_state = window_state or getattr(startup_session, 'os_window_state', None)
+            size_data = get_os_window_sizing_data(opts_for_size or sizing_options(profile), window_spec)
+            wclass = wclass or getattr(window_spec, 'os_window_class', None) or self.args.cls or app_class
+            wname = wname or getattr(window_spec, 'os_window_name', None) or self.args.name or wclass
+            wtitle = override_title or getattr(window_spec, 'os_window_title', None) or self.args.title
+            window_state = window_state or getattr(window_spec, 'os_window_state', None)
             wstate = parse_os_window_state(window_state) if window_state is not None else None
-            if x is None and y is None and startup_session is not None and startup_session.os_window_position is not None and not is_wayland():
-                x, y = startup_session.os_window_position
+            if x is None and y is None and window_spec is not None and window_spec.os_window_position is not None and not is_wayland():
+                x, y = window_spec.os_window_position
             with startup_notification_handler(do_notify=startup_id is not None, startup_id=startup_id) as pre_show_callback:
                 os_window_id = create_os_window(
                     initial_window_size_func(size_data, self.cached_values),
@@ -573,8 +593,8 @@ class Boss:
                     native_host=native_tabs_active(),
                 )
         else:
-            wname = self.args.name or self.args.cls or app_class
-            wclass = self.args.cls or app_class
+            wclass = getattr(window_spec, 'os_window_class', None) or self.args.cls or app_class
+            wname = getattr(window_spec, 'os_window_name', None) or self.args.name or wclass
         tm = TabManager(os_window_id, self.args, wclass, wname, startup_session, profile=profile)
         self.os_window_map[os_window_id] = tm
         if is_macos and get_options().spatial_mode != 'off':
@@ -1756,21 +1776,28 @@ class Boss:
         if osw_id is not None:
             cocoa_minimize_os_window(osw_id)
 
-    def start(self, first_os_window_id: int, startup_sessions: Iterable[Session]) -> None:
+    def start(self, first_os_window_id: int, startup_sessions: Iterable[Session], takeover: 'Takeover | None' = None) -> None:
         update_native_menus()
         if not getattr(self, 'io_thread_started', False):
+            if takeover is not None:
+                from .live_upgrade import restore
+
+                restore(self, first_os_window_id, takeover)
             self.child_monitor.start()
             self.io_thread_started = True
             for signum in self.child_monitor.handled_signals():
                 handled_signals.add(signum)
             urls: list[str] = getattr(sys, 'cmdline_args_for_open', [])
-            if urls:
-                delattr(sys, 'cmdline_args_for_open')
-                sess = create_sessions(get_options(), self.args, special_window=SpecialWindow([kitty_exe(), '+runpy', 'input()']))
-                self.startup_first_child(first_os_window_id, startup_sessions=tuple(sess))
-                self.launch_urls(*urls)
+            if takeover is None:
+                if urls:
+                    delattr(sys, 'cmdline_args_for_open')
+                    sess = create_sessions(get_options(), self.args, special_window=SpecialWindow([kitty_exe(), '+runpy', 'input()']))
+                    self.startup_first_child(first_os_window_id, startup_sessions=tuple(sess))
+                    self.launch_urls(*urls)
+                else:
+                    self.startup_first_child(first_os_window_id, startup_sessions=startup_sessions)
             else:
-                self.startup_first_child(first_os_window_id, startup_sessions=startup_sessions)
+                log_error('Silkie completed live upgrade')
 
         if (opts := get_options()).update_check_interval > 0 and not self.update_check_started and getattr(sys, 'frozen', False):
             from .update_check import run_update_check
@@ -2164,6 +2191,21 @@ class Boss:
         if window is not None:
             window.finish_scroll_animation()
         return False
+
+    @ac('win', 'Assign the next physical keyboard pressed to the active pane on macOS')
+    def assign_keyboard_to_pane(self) -> None:
+        if is_macos and (w := self.active_window) is not None:
+            from .fast_data_types import cocoa_assign_keyboard_to_pane
+
+            if message := cocoa_assign_keyboard_to_pane(w.id):
+                self.show_error(_('Pair Programming'), message)
+
+    @ac('win', 'Toggle Pair Programming on macOS')
+    def toggle_pair_programming(self) -> None:
+        if is_macos:
+            from .fast_data_types import cocoa_toggle_pair_programming
+
+            cocoa_toggle_pair_programming()
 
     def cancel_current_visual_select(self) -> None:
         if self.current_visual_select:
@@ -3455,6 +3497,23 @@ class Boss:
                 self.drain_actions(actions)
 
         add_timer(callback, 0, False)
+
+    @ac('misc', 'Replace Silkie in place while preserving live terminal panes')
+    def live_upgrade(self, binary: str = '') -> None:
+        from .live_upgrade import replace
+
+        def perform_upgrade(timer_id: int | None) -> None:
+            self.live_upgrade_pending = False
+            try:
+                replace(self, binary)
+            except Exception as e:
+                log_error(f'Live upgrade failed: {e}')
+                self.show_error(_('Live upgrade failed'), str(e))
+
+        if not getattr(self, 'live_upgrade_pending', False):
+            self.live_upgrade_pending = True
+            # Remote control replies are queued when this action returns.
+            add_timer(perform_upgrade, 0, False)
 
     def destroy(self) -> None:
         from .spatial import controller

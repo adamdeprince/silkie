@@ -83,6 +83,8 @@ set_kitty_run_data(RunData *run_data, bool from_source, wchar_t *extensions_dir)
         }                                               \
     }
     S(bundle_exe_dir, exe_dir);
+    PyObject *upgrade_version = PyUnicode_FromString("silkie-live-upgrade-2");
+    S(live_upgrade_version, upgrade_version);
     if (from_source) {
         PyObject *one = Py_True;
         Py_INCREF(one);
@@ -437,6 +439,26 @@ handle_fast_commandline(CLISpec *cli_spec, const char *instance_group_prefix) {
         }
         exit(0);
     }
+    // The replacement already owns the listeners and is running in the
+    // detached process, if any. Do not delegate to its own socket or fork.
+    const char *takeover_pid = getenv("SILKIE_LIVE_UPGRADE_PID");
+    if (takeover_pid && getenv("SILKIE_LIVE_UPGRADE_FD")) {
+        char *end;
+        long pid = strtol(takeover_pid, &end, 10);
+        if (!*end && pid == (long)getpid()) {
+            const char *talk_fd = getenv("SILKIE_LIVE_UPGRADE_TALK_FD");
+            if (talk_fd) {
+                long fd = strtol(talk_fd, &end, 10);
+                if (!*end && fd >= 3 && fd <= INT_MAX) {
+                    const char *lock_fd_text = getenv("SILKIE_LIVE_UPGRADE_LOCK_FD");
+                    long lock_fd = lock_fd_text ? strtol(lock_fd_text, &end, 10) : -1;
+                    if (lock_fd < 3 || lock_fd > INT_MAX || *end) lock_fd = -1;
+                    adopt_single_instance_socket((int)fd, (int)lock_fd);
+                }
+            }
+            return;
+        }
+    }
     opts.session = get_string_cli_val(cli_spec, "session");
 #ifdef __APPLE__
     char pid_str[32];
@@ -509,6 +531,7 @@ handle_fast_commandline(CLISpec *cli_spec, const char *instance_group_prefix) {
         }
     }
     unsetenv("KITTY_SI_DATA");
+    unsetenv("KITTY_SI_LOCK_FD");
     if (get_bool_cli_val(cli_spec, "single_instance")) {
         char igbuf[256];
         opts.wait_for_single_instance_window_close = get_bool_cli_val(cli_spec, "wait_for_single_instance_window_close");

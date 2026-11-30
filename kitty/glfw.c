@@ -16,6 +16,8 @@
 #include "monitor_info.h"
 #ifdef __APPLE__
 #include "cocoa_window.h"
+#include "keys.h"
+#undef debug
 #else
 #include "freetype_render_ui_text.h"
 #endif
@@ -411,6 +413,18 @@ set_callback_window(GLFWwindow *w) {
     global_state.callback_os_window = os_window_for_glfw_window(w);
     return global_state.callback_os_window != NULL;
 }
+
+#ifdef __APPLE__
+static void
+pair_pointer_focus(GLFWwindow *window, uint64_t participant) {
+    OSWindow *previous = global_state.callback_os_window;
+    if (set_callback_window(window)) {
+        const id_type pane = pane_at_mouse_position();
+        if (pane) glfwCocoaSetPairedKeyboardPane(participant, pane, route_keyboard_participant);
+    }
+    global_state.callback_os_window = previous;
+}
+#endif
 
 static bool
 is_window_ready_for_callbacks(void) {
@@ -1858,15 +1872,26 @@ void prepare_ime_position_update_event(OSWindow *osw, Window *w, Screen *screen,
 static Screen *
 screen_for_focused_window(GLFWwindow *glfw_window, OSWindow **osw_out, Window **w_out) {
     OSWindow *osw = os_window_for_glfw_window(glfw_window);
-    if (!osw || !osw->is_focused || !osw->num_tabs) return NULL;
+    if (!osw || !osw->is_focused || osw->active_tab >= osw->num_tabs) return NULL;
     Tab *tab = osw->tabs + osw->active_tab;
-    if (!tab->num_windows) return NULL;
+    if (tab->active_window >= tab->num_windows) return NULL;
     Window *w = tab->windows + tab->active_window;
     if (!w->render_data.screen) return NULL;
     if (osw_out) *osw_out = osw;
     if (w_out) *w_out = w;
     return w->render_data.screen;
 }
+
+#ifdef __APPLE__
+static bool
+cocoa_edit_action(GLFWwindow *glfw_window, GLFWEditAction edit_action, bool perform) {
+    Screen *screen = screen_for_focused_window(glfw_window, NULL, NULL);
+    if (!screen) return false;
+    const SelectionAction action = edit_action == GLFW_EDIT_CUT ? SELECTION_ACTION_CUT : SELECTION_ACTION_SELECT_ALL;
+    if (perform) return screen_send_selection_action(screen, action);
+    return (screen->selection_actions & action) != 0;
+}
+#endif
 
 static bool
 get_ime_cursor_position(GLFWwindow *glfw_window, GLFWIMEUpdateEvent *ev) {
@@ -3102,6 +3127,7 @@ create_os_window(PyObject UNUSED *self, PyObject *args, PyObject *kw) {
     os_window_update_size_increments(w);
 #ifdef __APPLE__
     if (OPT(macos_option_as_alt)) glfwSetCocoaTextInputFilter(glfw_window, filter_option);
+    if (glfwCocoaSetEditActionCallback) glfwCocoaSetEditActionCallback(glfw_window, cocoa_edit_action);
     glfwSetCocoaToggleFullscreenIntercept(glfw_window, intercept_cocoa_fullscreen);
     glfwCocoaSetWindowResizeCallback(glfw_window, cocoa_os_window_resized);
 #endif
@@ -3365,6 +3391,8 @@ glfw_init(PyObject UNUSED *self, PyObject *args) {
     if (ok) {
 #ifdef __APPLE__
         glfwSetCocoaURLOpenCallback(apple_url_open_callback);
+        if (glfwCocoaSetPairPointerPaneCallback && glfwCocoaSetPairedKeyboardPane)
+            glfwCocoaSetPairPointerPaneCallback(pair_pointer_focus);
 #else
         glfwSetDrawTextFunction(draw_text_callback);
 #endif

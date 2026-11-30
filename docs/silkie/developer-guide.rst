@@ -102,7 +102,8 @@ Silkie extension map
 ----------------------
 
 Each link below opens a Silkie specification with wire formats, replies,
-and implementation details. The :doc:`reference` also lists them by category.
+and implementation details. See the :ref:`feature list <features>` for
+desktop features and tools, and the :doc:`reference` for the full manuals.
 
 .. list-table:: Silkie specifications and their prerequisites
    :header-rows: 1
@@ -115,25 +116,37 @@ and implementation details. The :doc:`reference` also lists them by category.
      - :doc:`capabilities-protocol`; :doc:`extension-framing`
      - OSC and ST control-string framing
    * - Input
-     - :doc:`tablet-protocol`; :doc:`scroll-protocol`; :doc:`gesture-protocol`;
-       :doc:`haptic-protocol`
+     - :doc:`tablet-protocol`, :doc:`scroll-protocol`, :doc:`gesture-protocol`,
+       :doc:`haptic-protocol`, :ref:`keyboard participant reports <keyboard-sharing>`
      - Shared framing and each protocol's discovery rules
    * - Vector rendering and ink
-     - :doc:`vector-protocol`; :doc:`ink-protocol`; :doc:`gpu-surface-protocol`
+     - :doc:`vector-protocol`, :doc:`ink-protocol`, :doc:`gpu-surface-protocol`
      - kitty graphics; tablet input for ink
+   * - Raster images
+     - :doc:`packed-image-protocol`, :doc:`palette-image-protocol`,
+       :doc:`precision-image-protocol`, :doc:`image-tiling`
+     - kitty graphics
    * - Color and transparency
      - :doc:`hdr-protocol`; :doc:`wide-gamut-protocol`; :doc:`deep-color-protocol`;
        :doc:`cell-alpha-protocol`
      - SGR, kitty graphics, display information
-   * - Font families and typography
-     - :doc:`font-protocol`
+   * - Fonts and writing directions
+     - :doc:`font-protocol`, :doc:`flow-protocol`
      - SGR, kitty font configuration and text sizing
+   * - Accessibility and app controls
+     - :doc:`accessibility`, :doc:`selection-protocol`,
+       :doc:`application-actions-protocol`
+     - Native screen readers, menu commands, and kitty clipboard
    * - Image cursors
      - :doc:`pointer-image-protocol`
      - kitty pointer shapes and graphics
    * - Display and timing
-     - :doc:`display-protocol`; :doc:`latency-protocol`; :doc:`frame-protocol`
+     - :doc:`display-protocol`, :doc:`latency-protocol`, :doc:`frame-protocol`,
+       :doc:`spatial-protocol`
      - Shared framing and the clock/units defined by each protocol
+   * - Remote sessions
+     - :doc:`notification-routing`, :doc:`ssh-agent-protocol`
+     - kitty desktop notifications and the SSH agent protocol
    * - Settings and tools
      - :doc:`configuration`; :doc:`show-pointer`; :doc:`window-actions`
      - kitty configuration, key mappings, and kitten tools

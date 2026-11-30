@@ -1,5 +1,8 @@
+import json
+from collections import defaultdict
+from math import floor
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, NotRequired, TypedDict
 
 if TYPE_CHECKING:
@@ -17,7 +20,7 @@ PURPOSE_LABELS = {
 }
 
 
-def image_review_text(images: Iterable[ImageDescription], include_decorative: bool = False) -> str:
+def image_review_text(images: Iterable[ImageDescription], include_decorative: bool = False, *, glyph_descriptions: Iterable[str] = ()) -> str:
     entries: list[str] = []
     seen: set[tuple[int, int]] = set()
     for row, column, image, placement, _, _, annotation in sorted(images, key=lambda item: item[:4]):
@@ -34,9 +37,113 @@ def image_review_text(images: Iterable[ImageDescription], include_decorative: bo
         if details:
             entry.extend(('Details', details))
         entries.append('\n'.join(part for part in entry if part))
+    entries.extend(glyph_descriptions)
     if entries:
         return '\n\n'.join(entries)
     return 'No images are visible.' if include_decorative else 'No non-decorative images are visible.'
+
+
+GraphicTarget = tuple[str, int, int]
+GraphicRecord = tuple[int, int, str, str, GraphicTarget | None, bool]
+
+
+def parse_graphic_glyphs(payload: str, width: int, height: int) -> tuple[GraphicRecord, ...]:
+    """Validate the entire placement before replacing its previous glyph map."""
+    def unique(pairs: list) -> dict:
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError('duplicate glyph field')
+        return result
+
+    records = json.loads(payload, object_pairs_hook=unique)
+    if not isinstance(records, list):
+        raise ValueError('expected glyph array')
+    seen: set[tuple[int, int]] = set()
+    result = []
+    for r in records:
+        if not isinstance(r, dict) or r.keys() - {'x', 'y', 'tts', 'description', 'next', 'break'}:
+            raise ValueError('invalid glyph fields')
+        x, y = r.get('x'), r.get('y')
+        if type(x) is not int or type(y) is not int or not (0 <= x < width and 0 <= y < height) or (x, y) in seen:
+            raise ValueError('invalid or duplicate glyph position')
+        seen.add((x, y))
+        speech, description, br = r.get('tts', ''), r.get('description', ''), r.get('break', False)
+        for value in (speech, description):
+            if not isinstance(value, str) or any(c < ' ' and c not in '\t\n' or '\x7f' <= c <= '\x9f' or '\ud800' <= c <= '\udfff' for c in value):
+                raise ValueError('invalid glyph text')
+        target = r.get('next')
+        if target is not None:
+            if not isinstance(target, list) or len(target) != 3:
+                raise ValueError('invalid successor')
+            mode, u, v = target
+            if mode not in ('absolute', 'relative', 'cell', 'cell-relative') or type(u) is not int or type(v) is not int:
+                raise ValueError('invalid successor coordinates')
+            if mode in ('absolute', 'cell') and min(u, v) < 0:
+                raise ValueError('negative absolute coordinate')
+            target = mode, u, v
+        if type(br) is not bool:
+            raise ValueError('invalid line break')
+        result.append((x, y, speech, description, target, br))
+    return tuple(result)
+
+
+@dataclass(frozen=True, slots=True)
+class VisibleGlyph:
+    cell: int
+    speech: str
+    description: str
+    next: tuple | None
+    line_break: bool
+    decorative: bool
+
+
+def logical_delta(flow: int, dx: int, dy: int) -> tuple[int, int]:
+    """Convert a physical cell displacement to the pane's inline and line axes."""
+    if flow & 4:
+        dx, dy = dy, dx
+    return (-dx if flow & 1 else dx), (-dy if flow & 2 else dy)
+
+
+def graphic_glyphs(screen: 'Screen') -> dict[tuple, VisibleGlyph]:
+    glyphs = {}
+    flow = screen.flow
+    # A virtual placement can have several visible source rectangles. Keep every
+    # instance, and resolve a link across two rectangles of the same placement.
+    siblings: dict[tuple, tuple] = {}
+    for ref, (image, placement, rect, crop, records, annotation) in enumerate(screen.image_glyphs()):
+        left, top, width, height = rect
+        sx, sy, sw, sh = crop
+        for x, y, speech, desc, target, br in records:
+            # The sample identifies one pixel, including at a reversed image edge.
+            a, b = (x + .5 - sx) / sw, (y + .5 - sy) / sh
+            if not (0 <= a < 1 and 0 <= b < 1):
+                continue
+            if flow & 4:
+                a, b = b, a
+            col = floor(left + (1 - a if flow & 1 else a) * width)
+            row = floor(top + (1 - b if flow & 2 else b) * height)
+            if not (0 <= col < screen.columns and 0 <= row < screen.lines):
+                continue
+            dest = None
+            if target:
+                mode, u, v = target
+                if mode == 'relative':
+                    u, v = x + u, y + v
+                elif mode == 'cell':
+                    v += screen.scrolled_by
+                elif mode == 'cell-relative':
+                    dx, dy = logical_delta(flow, u, v)
+                    u, v = col + dx, row + dy
+                dest = (u, v) if mode.startswith('cell') else (image, placement, ref, u, v)
+            key = image, placement, ref, x, y
+            siblings.setdefault((image, placement, x, y), key)
+            glyphs[key] = VisibleGlyph(row * screen.columns + col, speech, desc, dest, br, bool(annotation and annotation[0] == 'decorative'))
+    for key, glyph in glyphs.items():
+        target = glyph.next
+        if target is not None and len(target) == 5 and target not in glyphs:
+            image, placement, _, x, y = target
+            glyphs[key] = replace(glyph, next=siblings.get((image, placement, x, y)))
+    return glyphs
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,7 +207,7 @@ class PaneText(TypedDict):
     roles: list[tuple[int, int, str]]
 
 
-def pane_text(screen: 'Screen', annotations: TextAnnotations | None = None) -> PaneText:
+def pane_text(screen: 'Screen', annotations: TextAnnotations | None = None, *, exclude: set[int] | None = None) -> PaneText:
     by_row: dict[int, list[TextAnnotation]] = {}
     if annotations is not None:
         annotations.prune(screen)
@@ -119,6 +226,8 @@ def pane_text(screen: 'Screen', annotations: TextAnnotations | None = None) -> P
         if hints := line.reading_directions():
             directions[y] = hints
         cells = list(raw_cells(line, 0, screen.columns))
+        if exclude:
+            cells = ['\0' if y * screen.columns + x in exclude else c for x, c in enumerate(cells)]
         last = len(cells)
         while last and cells[last - 1] == '\0':
             last -= 1
@@ -147,6 +256,10 @@ def pane_text(screen: 'Screen', annotations: TextAnnotations | None = None) -> P
             if annotation.role != 'decorative':
                 local_roles.append((first, end, annotation.role))
 
+        if exclude:
+            for x in range(screen.columns):
+                if y * screen.columns + x in exclude:
+                    cells[x] = ''
         columns = [offset]
         for cell in cells:
             offset += len(cell)
@@ -171,12 +284,15 @@ def pane_text(screen: 'Screen', annotations: TextAnnotations | None = None) -> P
             else:
                 selections.append((start, end))
     snapshot: PaneText = {'text': '\n'.join(lines), 'rows': rows, 'caret': caret, 'selections': selections, 'roles': roles}
-    if directions or screen.flow:
-        apply_reading_order(snapshot, screen, directions)
+    glyphs = graphic_glyphs(screen)
+    if exclude:
+        glyphs = {k: g for k, g in glyphs.items() if g.cell not in exclude}
+    if directions or screen.flow or glyphs:
+        apply_reading_order(snapshot, screen, directions, glyphs)
     return snapshot
 
 
-def apply_reading_order(snapshot: PaneText, screen: 'Screen', directions: dict[int, bytes]) -> None:
+def apply_reading_order(snapshot: PaneText, screen: 'Screen', directions: dict[int, bytes], glyphs: dict[tuple, VisibleGlyph]) -> None:
     rows, cols, flow = snapshot['rows'], screen.columns, screen.flow
     nrows = len(rows)
     text = snapshot['text']
@@ -192,33 +308,75 @@ def apply_reading_order(snapshot: PaneText, screen: 'Screen', directions: dict[i
                 dx, dy = line.cell_tile_offset(x)
                 if (dx or dy) and dx <= x and dy <= y:
                     owners[y * cols + x] = (y - dy) * cols + x - dx
-            elif directions and raw == '\0':
+            elif (directions or glyphs) and raw == '\0':
                 blank.add(y * cols + x)
-    if directions:
+    at_cell: dict[int, list[int]] = defaultdict(list)
+    if directions or glyphs:
+        # Raster glyphs are separate nodes, even when several fit in a single cell.
+        native_count = len(offsets)
+        nodes = {key: native_count + n for n, key in enumerate(glyphs)}
+        speech = []
+        end = len(text)
+        for key, glyph in glyphs.items():
+            at_cell[glyph.cell].append(nodes[key])
+            offsets.append((end, end + len(glyph.speech)))
+            speech.append(glyph.speech)
+            end += len(glyph.speech)
+        text += ''.join(speech)
+        breaks: set[int] = set()
+
+        def destination(x: int, y: int) -> int | None:
+            if not (0 <= x < cols and 0 <= y < nrows):
+                return None
+            i = y * cols + x
+            if i in at_cell:
+                return at_cell[i][0]
+            i = owners.get(i, i)
+            return i if i not in blank and offsets[i][0] != offsets[i][1] else None
+
         steps = ((1, 0), (-1, 0), (0, 1), (0, -1))
         following: dict[int, int | None] = {}
         for y, hints in directions.items():
-            for x, hint in enumerate(hints):
-                if not hint or rows[y][x] == rows[y][x + 1]:
+            for x, flags in enumerate(hints):
+                source = y * cols + x
+                hint = flags & 7
+                if not hint or source in at_cell or rows[y][x] == rows[y][x + 1]:
                     continue
-                if hint == 5:  # Explicit end of the accessible text
-                    following[y * cols + x] = None
+                if hint == 5:
+                    following[source] = None
                     continue
-                dx, dy = steps[hint - 1]
-                if flow & 4:
-                    dx, dy = dy, dx
-                if flow & 1:
-                    dx = -dx
-                if flow & 2:
-                    dy = -dy
-                u, v = x + dx, y + dy
-                while 0 <= u < cols and 0 <= v < nrows:
-                    target = owners.get(v * cols + u, v * cols + u)
-                    if target != y * cols + x:
-                        if offsets[target][0] < offsets[target][1] and target not in blank:
-                            following[y * cols + x] = target
-                        break
-                    u, v = u + dx, v + dy
+                if hint >= 6:
+                    link = screen.visual_line(y).reading_link(x)
+                    if link is None:
+                        continue
+                    u, v, _ = link
+                    if hint == 7:
+                        dx, dy = logical_delta(flow, u, v)
+                        u, v = x + dx, y + dy
+                    else:
+                        v += screen.scrolled_by
+                else:
+                    dx, dy = logical_delta(flow, *steps[hint - 1])
+                    u, v = x + dx, y + dy
+                    while 0 <= u < cols and 0 <= v < nrows and owners.get(v * cols + u) == source:
+                        u, v = u + dx, v + dy
+                dest = destination(u, v)
+                if dest is not None:
+                    following[source] = dest
+                    if flags & 8:
+                        breaks.add(source)
+
+        for key, glyph in glyphs.items():
+            if glyph.next is None:
+                continue
+            if len(glyph.next) == 2:
+                dest = destination(*glyph.next)
+            else:
+                dest = nodes.get(glyph.next)
+            if dest is not None:
+                following[nodes[key]] = dest
+                if glyph.line_break:
+                    breaks.add(nodes[key])
 
         # Start at heads in logical order, then at cycles without a head.
         # A directed edge back to any emitted character ends the entire read.
@@ -227,8 +385,9 @@ def apply_reading_order(snapshot: PaneText, screen: 'Screen', directions: dict[i
 
         def reading_order() -> Iterator[int]:
             for cycles in (False, True):
-                for i, (start, end) in enumerate(offsets):
-                    if start == end or i in visited or (not cycles and i in incoming):
+                order = (node for cell in range(native_count) for node in at_cell.get(cell, (cell,)))
+                for i in order:
+                    if (i < native_count and offsets[i][0] == offsets[i][1]) or i in visited or (not cycles and i in incoming):
                         continue
                     while True:
                         visited.add(i)
@@ -245,18 +404,24 @@ def apply_reading_order(snapshot: PaneText, screen: 'Screen', directions: dict[i
         mapped = offsets.copy()
         pos = 0
         previous = -1
+        new_row = True
         for i in reading_order():
-            adjacent = i == previous + 1 and i // cols == previous // cols
-            if not adjacent and following.get(previous) != i:
-                if pieces:
-                    pieces.append('\n')
-                    pos += 1
-                spoken_rows.append([pos])
+            adjacent = i < native_count and i == previous + 1 and i // cols == previous // cols
+            new_row |= previous in breaks or (not adjacent and following.get(previous) != i)
             start, end = offsets[i]
-            pieces.append(text[start:end])
-            mapped[i] = pos, pos + end - start
-            pos += end - start
-            spoken_rows[-1].append(pos)
+            if end > start:
+                if new_row:
+                    if pieces:
+                        pieces.append('\n')
+                        pos += 1
+                    spoken_rows.append([pos])
+                    new_row = False
+                pieces.append(text[start:end])
+                mapped[i] = pos, pos + end - start
+                pos += end - start
+                spoken_rows[-1].append(pos)
+            else:
+                mapped[i] = pos, pos
             previous = i
         # Empty and continuation cells point to the nearest insertion point in
         # their own line. This also preserves a caret at the wrap boundary.
@@ -264,7 +429,10 @@ def apply_reading_order(snapshot: PaneText, screen: 'Screen', directions: dict[i
         for y in range(nrows):
             boundary = next((mapped[i][0] for i in range(y * cols, (y + 1) * cols) if i in visited), pos)
             for i in range(y * cols, (y + 1) * cols):
-                if i not in visited:
+                if i in at_cell:
+                    spans = [mapped[n] for n in at_cell[i] if n in visited]
+                    mapped[i] = (min(a for a, _ in spans), max(b for _, b in spans)) if spans else (pos, pos)
+                elif i not in visited:
                     if offsets[i][0] != offsets[i][1]:
                         boundary = pos  # A character beyond the end of the read
                     mapped[i] = boundary, boundary
@@ -278,7 +446,9 @@ def apply_reading_order(snapshot: PaneText, screen: 'Screen', directions: dict[i
             i = bisect_left(offsets, (start, -1))  # ranges start at cell boundaries
             parts = []
             while i < len(mapped) and offsets[i][0] < end:
-                if i in visited:
+                if i in at_cell:
+                    parts.extend(mapped[n] for n in at_cell[i] if n in visited)
+                elif i in visited:
                     parts.append(mapped[i])
                 i += 1
             merged: list[tuple[int, int]] = []
@@ -304,5 +474,6 @@ def apply_reading_order(snapshot: PaneText, screen: 'Screen', directions: dict[i
             v = nrows - 1 - y if flow & 2 else y
             if flow & 4:
                 u, v = v, u
-            cells[v][u] = offsets[owners.get(y * cols + x, y * cols + x)]
+            i = y * cols + x
+            cells[v][u] = offsets[i if i in at_cell else owners.get(i, i)]
     snapshot['cells'] = cells

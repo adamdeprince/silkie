@@ -284,6 +284,8 @@
 <li class="toctree-l2"><a class="reference internal" href="pointer-image-protocol.html">Image pointer extension</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ink-protocol.html">Terminal-side ink</a></li>
 <li class="toctree-l2"><a class="reference internal" href="notification-routing.html">Desktop notification routing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="selection-protocol.html">Application selection protocol</a></li>
+<li class="toctree-l2"><a class="reference internal" href="application-actions-protocol.html">Application commands</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ssh-agent-protocol.html">SSH agent transport</a></li>
 <li class="toctree-l2"><a class="reference internal" href="accessibility.html">Accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="vector-protocol.html">Vector images</a></li>
@@ -390,9 +392,11 @@ the same write as this query since replies arrive in order.</p>
 while the terminal runs, so a program needs it once. A terminal that does not
 support this protocol ignores the query, so a program must time out and may
 then fall back to probing the selectors it needs one at a time.</p>
-<p>The <code class="docutils literal notranslate"><span class="pre">a11y.1</span></code> entry advertises image placement annotations, <code class="docutils literal notranslate"><span class="pre">a11y.2</span></code>
-adds text annotations and announcements, and <code class="docutils literal notranslate"><span class="pre">speech.1</span></code> advertises
+<p>The <code class="docutils literal notranslate"><span class="pre">a11y.1</span></code> entry advertises image placement and text annotations,
+announcements, graphic glyph descriptions and reading order, and editor views. <code class="docutils literal notranslate"><span class="pre">speech.1</span></code> advertises
 native speech requests. See <a class="reference internal" href="accessibility.html"><span class="doc">Accessibility</span></a> for these protocols.</p>
+<p><code class="docutils literal notranslate"><span class="pre">flow.1</span></code> advertises writing axes and named, relative, and absolute reading targets.
+See <a class="reference internal" href="flow-protocol.html"><span class="doc">Writing direction and reading order</span></a> for coordinate conventions.</p>
 </section>
 <section id="sgr-extensions">
 <h2>SGR extensions<a class="headerlink" href="#sgr-extensions" title="Link to this heading">¶</a></h2>

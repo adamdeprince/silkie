@@ -9,6 +9,7 @@
 // TODO: Test screen_request_capabilities
 
 #include "vt-parser.h"
+#include "live-state.h"
 #include "screen.h"
 #include "control-codes.h"
 #include "state.h"
@@ -746,6 +747,14 @@ dispatch_osc(PS *self, uint8_t *buf, size_t limit, bool is_extended_osc) {
             break;
         case 8: dispatch_hyperlink(self, (char *)buf + i); break;
         case 777:
+            if (limit - i > 8 && memcmp(buf + i, "actions;", 8) == 0) {
+                screen_application_action_protocol(self->screen, (const char *)buf + i + 8, limit - i - 8);
+                break;
+            }
+            if (limit - i > 10 && memcmp(buf + i, "selection;", 10) == 0) {
+                screen_selection_protocol(self->screen, (const char *)buf + i + 10, limit - i - 10);
+                break;
+            }
             if (limit - i > 5 && memcmp(buf + i, "flow;", 5) == 0) {
                 screen_flow_protocol(self->screen, (const char *)buf + i + 5, limit - i - 5);
                 break;
@@ -802,6 +811,11 @@ dispatch_osc(PS *self, uint8_t *buf, size_t limit, bool is_extended_osc) {
             }
             if (limit - i > 15 && memcmp(buf + i, "tablet-pointer;", 15) == 0) {
                 screen_tablet_pointer(self->screen, (const char *)buf + i + 15, limit - i - 15);
+                break;
+            }
+            if (limit - i > sizeof("keyboard-participants;") - 1 && !memcmp(buf + i, "keyboard-participants;", sizeof("keyboard-participants;") - 1)) {
+                const size_t n = sizeof("keyboard-participants;") - 1;
+                screen_keyboard_participants(self->screen, (const char *)buf + i + n, limit - i - n);
                 break;
             }
             if (limit - i > 4 && memcmp(buf + i, "ink;", 4) == 0) {
@@ -1992,6 +2006,49 @@ run_worker(void *p, ParseData *pd, bool flush) {
 }
 
 #ifndef DUMP_COMMANDS
+
+// The I/O thread is parked while a checkpoint is written. Keep both its
+// unread bytes and the interpreter's state for a partly parsed escape code.
+bool
+vt_parser_live_state(Parser *p, LiveState *s) {
+    PS *v = (PS *)p->state;
+    size_t bytes = v->read.sz + v->write.pending;
+    if (!LIVE_FIELD(s, v->vte_state) || !LIVE_FIELD(s, v->utf8_decoder.state) ||
+        !LIVE_FIELD(s, v->read.pos) || !LIVE_FIELD(s, bytes)) return false;
+    if (bytes > BUF_SZ || v->read.pos > bytes || v->vte_state > VTE_APC) return live_state_invalid();
+    if (!live_state_io(s, v->buf, bytes)) return false;
+
+    ParsedCSI csi = v->vte_state == VTE_CSI ? v->csi : (ParsedCSI){0};
+    if (!live_state_io(s, &csi, offsetof(ParsedCSI, params))) return false;
+    if (s->reading) {
+        csi.param_cap = v->csi.param_cap;
+        csi.params = v->csi.params;
+        csi.is_sub_param = v->csi.is_sub_param;
+        v->csi = csi;
+        if (!csi_reserve(&v->csi, csi.num_params)) { PyErr_NoMemory(); return false; }
+        csi = v->csi;
+    }
+    if (!live_state_io(s, csi.params, (size_t)csi.num_params * sizeof(*csi.params)) ||
+        !live_state_io(s, csi.is_sub_param, csi.num_params)) return false;
+
+    if (!LIVE_FIELD(s, v->held.len) || !LIVE_FIELD(s, v->held.dropping) ||
+        !LIVE_FIELD(s, v->held.ends_with_esc)) return false;
+    if (s->reading && v->held.len) {
+        v->held.data = malloc(v->held.len);
+        if (!v->held.data) { PyErr_NoMemory(); return false; }
+        v->held.cap = v->held.len;
+    }
+    if (!live_state_io(s, v->held.data, v->held.len)) return false;
+    if (s->reading) {
+        v->read.sz = bytes;
+        v->fresh_input_at = v->read.pos;
+        if (v->read.pos < bytes) {
+            v->new_input_at = MAX(monotonic(), 1);
+            v->accepted_chunk = ++v->input_chunk;
+        }
+    }
+    return true;
+}
 
 static uint8_t *
 create_write_buffer(Parser *p, size_t *sz) {

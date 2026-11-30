@@ -929,6 +929,7 @@ void spatial_map_pointer(OSWindow *, double *, double *);
 bool reserve_os_window_slot(void);
 OSWindow *add_os_window(void);
 OSWindow *current_os_window(void);
+Screen *screen_for_active_pane(const OSWindow *os_window);
 double dpi_for_os_window(const OSWindow *os_window);
 void os_window_regions(const OSWindow *, Region *main, Region *tab_bar);
 bool drag_scroll(Window *, OSWindow *);

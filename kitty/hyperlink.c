@@ -5,6 +5,7 @@
  * Distributed under terms of the GPL3 license.
  */
 
+#include "live-state.h"
 #include "hyperlink.h"
 #include "lineops.h"
 #include <string.h>
@@ -200,4 +201,35 @@ screen_hyperlinks_as_set(Screen *screen) {
     }
     Py_XINCREF(ans);
     return ans;
+}
+
+bool
+hyperlink_live_state(HYPERLINK_POOL_HANDLE handle, LiveState *s) {
+    HyperLinkPool *pool = (HyperLinkPool *)handle;
+    unsigned count = pool->array.count;
+    if (!LIVE_FIELD(s, count)) return false;
+    if (count > HYPERLINK_MAX_NUMBER) return live_state_invalid();
+    if (s->reading && count) {
+        pool->array.items = calloc(count, sizeof(pool->array.items[0]));
+        if (!pool->array.items) { PyErr_NoMemory(); return false; }
+        pool->array.capacity = count;
+        pool->array.count = 1;
+    }
+    for (unsigned i = 1; i < count; i++) {
+        const char *key = s->reading ? NULL : pool->array.items[i];
+        size_t len = key ? strlen(key) + 1 : 0;
+        if (!LIVE_FIELD(s, len)) return false;
+        if (!len || len > MAX_KEY_LEN) return live_state_invalid();
+        if (s->reading) {
+            key = malloc(len);
+            if (!key) { PyErr_NoMemory(); return false; }
+            pool->array.items[pool->array.count++] = key;
+        }
+        if (!live_state_io(s, (void *)key, len)) return false;
+        if (s->reading) {
+            if (key[len - 1] || strlen(key) != len - 1 || !strchr(key, ':')) return live_state_invalid();
+            if (vt_is_end(vt_insert(&pool->map, key, (hyperlink_id_type)i))) { PyErr_NoMemory(); return false; }
+        }
+    }
+    return true;
 }

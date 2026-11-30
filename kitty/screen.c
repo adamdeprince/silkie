@@ -27,6 +27,7 @@
 #include "iqsort.h"
 #include "fonts.h"
 #include "charsets.h"
+#include "live-state.h"
 #include "lineops.h"
 #include "hyperlink.h"
 #include "monitor_info.h"
@@ -61,6 +62,12 @@ clear_selection(Selections *selections) {
     selections->extension_in_progress = false;
     selections->extend_mode = EXTEND_CELL;
     selections->count = 0;
+}
+
+void
+screen_set_application_selection(Screen *self, PyObject *text) {
+    clear_selection(&self->selections);
+    Py_XSETREF(self->application_selection, Py_NewRef(text));
 }
 
 static void
@@ -225,6 +232,9 @@ clamp_scroll_position(Screen *self) {
 
 static void
 do_screen_reset(Screen *self, bool is_hard_reset) {
+    Py_CLEAR(self->application_selection);
+    self->selection_actions = 0;
+    self->application_actions = 0;
     screen_pause_rendering(self, false, 0);
     self->dnd_chunking.active = false;
     self->extra_cursors.count = 0;
@@ -233,7 +243,8 @@ do_screen_reset(Screen *self, bool is_hard_reset) {
     self->main_pointer_shape_stack.count = 0;
     self->alternate_pointer_shape_stack.count = 0;
     self->display_events = false;
-    self->reading_direction = 0;
+    self->keyboard_participant_events = false;
+    self->reading_target = (ReadingTarget){0};
     if (is_hard_reset && !screen_set_flow(self, self->default_flow)) PyErr_Print();
     self->low_latency = false;
     self->frame_feedback.on = false;
@@ -1021,6 +1032,7 @@ reset_callbacks(Screen *self, PyObject *a UNUSED) {
 
 static void
 dealloc(Screen *self) {
+    Py_CLEAR(self->application_selection);
     screen_search_free(self->search);
     self->search = NULL;
     pthread_mutex_destroy(&self->write_buf_lock);
@@ -1820,7 +1832,10 @@ draw_text_loop(Screen *self, const uint32_t *chars, size_t num_chars, text_loop_
                 } else nuke_multicell_char_at(self, self->cursor->x + 1, self->cursor->y, true);
             }
             zero_cells(s, fc, s->gp + self->cursor->x);
-            *fc = (CPUCell){.ch_or_idx = ch, .is_multicell = true, .width = 2, .scale = 1, .natural_width = true, .hyperlink_id = s->cc.hyperlink_id, .reading_direction = s->cc.reading_direction};
+            fc->ch_or_idx = ch;
+            fc->is_multicell = fc->natural_width = true;
+            fc->width = 2;
+            fc->scale = 1;
             *second = *fc;
             second->x = 1;
             s->gp[self->cursor->x + 1] = s->gp[self->cursor->x];
@@ -1847,8 +1862,10 @@ draw_text_loop(Screen *self, const uint32_t *chars, size_t num_chars, text_loop_
     const bool force_underline = OPT(underline_hyperlinks) == UNDERLINE_ALWAYS && self->active_hyperlink_id != 0;                   \
     CellAttrs attrs = cursor_to_attrs(self->cursor);                                                                                \
     if (force_underline) attrs.decoration = OPT(url_style);                                                                         \
+    CPUCell template_cell = {.hyperlink_id = self->active_hyperlink_id};                                                            \
+    cell_set_reading_target(&template_cell, self->reading_target);                                                                  \
     text_loop_state s = {                                                                                                           \
-        .cc = (CPUCell){.hyperlink_id = self->active_hyperlink_id, .reading_direction = self->reading_direction},                                                                 \
+        .cc = template_cell,                                                                                                        \
         .g = (GPUCell){                                                                                                             \
             .attrs = attrs,                                                                                                         \
             .text_style = self->cursor->sgr.text_style,                                                                               \
@@ -1918,7 +1935,7 @@ handle_fixed_width_multicell_command(Screen *self, CPUCell mcd, ListOfChars *lc)
     if (width > self->columns || height > max_height) return;
     lc->count = MIN(lc->count, MAX_NUM_CODEPOINTS_PER_CELL);
     PREPARE_FOR_DRAW_TEXT;
-    mcd.reading_direction = s.cc.reading_direction;
+    cell_set_reading_target(&mcd, self->reading_target);
     mcd.hyperlink_id = s.cc.hyperlink_id;
     cell_set_chars(&mcd, self->text_cache, lc);
     move_cursor_past_multicell(self, width);
@@ -2537,6 +2554,9 @@ screen_handle_graphics_command(Screen *self, const GraphicsCommand *cmd, const u
 
 void
 screen_toggle_screen_buffer(Screen *self, bool save_cursor, bool clear_alt_screen) {
+    Py_CLEAR(self->application_selection);
+    self->selection_actions = 0;
+    self->application_actions = 0;
     bool to_alt = self->linebuf == self->main_linebuf;
     self->active_hyperlink_id = 0;
     reset_pixel_scroll(self, 0);
@@ -2998,7 +3018,7 @@ screen_tab(Screen *self) {
                 for (combining_type i = 0; i < diff; i++) {
                     CPUCell *c = cpu_cell + i;
                     cell_set_char(c, ' ');
-                    c->reading_direction = self->reading_direction;
+                    cell_set_reading_target(c, self->reading_target);
                 }
                 char_type idx;
                 if (diff < arraysz(self->tab_cache.idx_plus_1) && self->tab_cache.idx_plus_1[diff]) idx = self->tab_cache.idx_plus_1[diff] - 1;
@@ -6917,8 +6937,30 @@ update_selection(Screen *self, PyObject *args) {
 
 static PyObject *
 clear_selection_(Screen *s, PyObject *args UNUSED) {
+    Py_CLEAR(s->application_selection);
     clear_selection(&s->selections);
     Py_RETURN_NONE;
+}
+
+static PyObject *
+send_selection_action(Screen *self, PyObject *arg) {
+    const char *name;
+    if (!PyArg_Parse(arg, "s", &name)) return NULL;
+    SelectionAction action;
+    if (!strcmp(name, "cut")) action = SELECTION_ACTION_CUT;
+    else if (!strcmp(name, "select-all")) action = SELECTION_ACTION_SELECT_ALL;
+    else {
+        PyErr_SetString(PyExc_ValueError, "Unknown selection action");
+        return NULL;
+    }
+    return PyBool_FromLong(screen_send_selection_action(self, action));
+}
+
+static PyObject *
+send_application_action(Screen *self, PyObject *arg) {
+    const char *name;
+    if (!PyArg_Parse(arg, "s", &name)) return NULL;
+    return PyBool_FromLong(screen_application_action(self, name, true));
 }
 
 static PyObject *
@@ -7281,6 +7323,7 @@ screen_is_selection_dirty(Screen *self) {
 
 void
 screen_start_selection(Screen *self, index_type x, index_type y, bool in_left_half_of_cell, bool rectangle_select, SelectionExtendMode extend_mode) {
+    Py_CLEAR(self->application_selection);
     screen_pause_rendering(self, false, 0);
 #define A(attr, val) self->selections.items->attr = val;
     ensure_space_for(&self->selections, items, Selection, self->selections.count + 1, capacity, 1, false);
@@ -8177,15 +8220,21 @@ update_graphics_layers(Screen *self, PyObject *a UNUSED) {
 }
 
 static PyObject *
-image_descriptions(Screen *self, PyObject *a UNUSED) {
+visible_accessibility_images(Screen *self, bool glyphs) {
     GraphicsManager *grman = self->paused_rendering.expires_at ? self->paused_rendering.grman : self->grman;
     const InkView view = {
         .cell = self->cell_size,
         .scrolled_by = rendered_scrolled_by(self),
         .scroll_offset = pixel_scroll_enabled(self) ? rendered_pixel_scroll_offset_y(self) : 0,
     };
-    return grman_image_descriptions(grman, &view, self->lines, self->columns);
+    return grman_image_descriptions(grman, &view, self->lines, self->columns, glyphs);
 }
+
+static PyObject *
+image_descriptions(Screen *self, PyObject *a UNUSED) { return visible_accessibility_images(self, false); }
+
+static PyObject *
+image_glyphs(Screen *self, PyObject *a UNUSED) { return visible_accessibility_images(self, true); }
 
 static PyObject *
 rendered_scroll_state(Screen *self, PyObject *a UNUSED) {
@@ -8471,7 +8520,286 @@ test_ch_and_idx(PyObject *self UNUSED, PyObject *val) {
     return Py_BuildValue("kkk", is_idx, idx, ca);
 }
 
+typedef struct ScreenLiveState {
+    color_type *deep_colors;
+    size_t num_deep_colors;
+    bool legacy_reading_targets;
+} ScreenLiveState;
+
+static bool
+restore_live_color(ScreenLiveState *s, color_type *color) {
+    if ((*color & COLOR_TYPE_MASK) != DEEP_COLOR_TYPE) return true;
+    size_t idx = *color >> 8;
+    if (idx >= s->num_deep_colors || !s->deep_colors[idx]) return live_state_invalid();
+    *color = s->deep_colors[idx] | (*color & BG_ALPHA_BITS);
+    return true;
+}
+
+bool
+live_state_line(LiveState *s, ScreenLiveState *screen, Line *line) {
+    const size_t legacy_cell_size = 12;
+    static_assert(offsetof(CPUCell, reading_x) == 12, "Version 1 cell prefix layout changed");
+    const size_t cell_size = screen->legacy_reading_targets ? legacy_cell_size : sizeof(CPUCell);
+    if (!LIVE_FIELD(s, line->attrs) ||
+        !live_state_io(s, line->cpu_cells, (size_t)line->xnum * cell_size) ||
+        !live_state_io(s, line->gpu_cells, (size_t)line->xnum * sizeof(GPUCell))) return false;
+    if (s->reading) {
+        if (screen->legacy_reading_targets) {
+            // Expand the packed legacy row in its destination, starting at the end.
+            const char *packed = (const char *)line->cpu_cells;
+            for (index_type x = line->xnum; x-- > 0;) {
+                CPUCell *c = line->cpu_cells + x;
+                memmove(c, packed + x * legacy_cell_size, legacy_cell_size);
+                if (c->reading_direction > 5) return live_state_invalid();
+                c->reading_break = c->reading_x_negative = c->reading_y_negative = c->padding = 0;
+                c->reading_x = c->reading_y = 0;
+            }
+        }
+        line->attrs.has_dirty_text = true;
+        for (index_type x = 0; x < line->xnum; x++) {
+            CPUCell *c = line->cpu_cells + x;
+            GPUCell *g = line->gpu_cells + x;
+            if (c->ch_is_idx && c->ch_or_idx >= tc_num_entries(line->text_cache)) return live_state_invalid();
+            g->sprite_idx = 0;
+            if (!restore_live_color(screen, &g->fg) || !restore_live_color(screen, &g->bg) ||
+                !restore_live_color(screen, &g->decoration_fg)) return false;
+        }
+    }
+    return true;
+}
+
+static bool
+live_charset(LiveState *s, CharsetState *c) {
+    uint8_t zero = 0, one = 0;
+    if (!s->reading) {
+        for (const char *k = "0UVA"; *k; k++) {
+            uint32_t *table = translation_table(*k);
+            if (table == c->zero) zero = *k;
+            if (table == c->one) one = *k;
+        }
+    }
+    if (!LIVE_FIELD(s, zero) || !LIVE_FIELD(s, one) || !LIVE_FIELD(s, c->current_num)) return false;
+    if (s->reading) {
+        c->zero = translation_table(zero);
+        c->one = translation_table(one);
+        c->current = c->current_num ? c->one : c->zero;
+    }
+    return true;
+}
+
+static bool
+live_cursor(LiveState *s, ScreenLiveState *screen, Cursor *cursor) {
+    const size_t offset = offsetof(Cursor, position_changed_by_client_at);
+    if (!live_state_io(s, (char *)cursor + offset, sizeof(*cursor) - offset)) return false;
+    return !s->reading || (restore_live_color(screen, &cursor->sgr.fg) && restore_live_color(screen, &cursor->sgr.bg) &&
+        restore_live_color(screen, &cursor->sgr.decoration_fg));
+}
+
+static bool
+live_savepoint(LiveState *s, ScreenLiveState *screen, Savepoint *sp) {
+    return LIVE_FIELD(s, sp->is_valid) && (!sp->is_valid ||
+        (live_cursor(s, screen, &sp->cursor) && LIVE_FIELD(s, sp->mDECOM) && LIVE_FIELD(s, sp->mDECAWM) &&
+         LIVE_FIELD(s, sp->mDECSCNM) && live_charset(s, &sp->charset)));
+}
+
+static bool
+live_colors(LiveState *s, ColorProfile *c) {
+    unsigned depth = c->color_stack_idx;
+    unsigned stack_size = c->color_stack_sz;
+    if (!LIVE_FIELD(s, c->color_table) || !LIVE_FIELD(s, c->overridden_color_table_mask) ||
+        !LIVE_FIELD(s, c->overriden_transparent_colors) || !LIVE_FIELD(s, c->configured) ||
+        !LIVE_FIELD(s, c->orig_color_table) || !LIVE_FIELD(s, c->configured_transparent_colors) ||
+        !LIVE_FIELD(s, c->window_layer) || !LIVE_FIELD(s, c->session_layer) ||
+        !LIVE_FIELD(s, c->overridden) || !LIVE_FIELD(s, c->eink_saved_overridden) ||
+        !LIVE_FIELD(s, c->overridden_mark_colors) || !LIVE_FIELD(s, c->mark_foregrounds) ||
+        !LIVE_FIELD(s, c->mark_backgrounds) || !LIVE_FIELD(s, depth) || !LIVE_FIELD(s, stack_size)) return false;
+    size_t stack_bytes;
+    if (depth > stack_size || __builtin_mul_overflow((size_t)stack_size, sizeof(c->color_stack[0]), &stack_bytes))
+        return live_state_invalid();
+    if (s->reading && stack_size) {
+        c->color_stack = calloc(stack_size, sizeof(c->color_stack[0]));
+        if (!c->color_stack) { PyErr_NoMemory(); return false; }
+        c->color_stack_idx = depth;
+        c->color_stack_sz = stack_size;
+    }
+    return live_state_io(s, c->color_stack, stack_bytes);
+}
+
+static bool
+live_selections(LiveState *s, Selections *selection) {
+    size_t bytes;
+    if (!LIVE_FIELD(s, selection->count) || !LIVE_FIELD(s, selection->extend_mode)) return false;
+    if (__builtin_mul_overflow(selection->count, sizeof(Selection), &bytes)) return live_state_invalid();
+    if (s->reading && bytes) {
+        selection->items = malloc(bytes);
+        if (!selection->items) { PyErr_NoMemory(); return false; }
+        selection->capacity = selection->count;
+    }
+    return live_state_io(s, selection->items, bytes);
+}
+
+static bool
+live_extra_cursors(LiveState *s, ExtraCursors *cursors) {
+    size_t bytes;
+    if (!LIVE_FIELD(s, cursors->count) || !LIVE_FIELD(s, cursors->color)) return false;
+    if (__builtin_mul_overflow((size_t)cursors->count, sizeof(ExtraCursor), &bytes)) return live_state_invalid();
+    if (s->reading && bytes) {
+        cursors->locations = malloc(bytes);
+        if (!cursors->locations) { PyErr_NoMemory(); return false; }
+        cursors->capacity = cursors->count;
+        cursors->dirty = true;
+    }
+    return live_state_io(s, cursors->locations, bytes);
+}
+
+static bool
+live_reported_cwd(LiveState *s, Screen *screen) {
+    size_t len = screen->last_reported_cwd ? (size_t)PyBytes_GET_SIZE(screen->last_reported_cwd) : 0;
+    if (!LIVE_FIELD(s, len)) return false;
+    if (!len) return true;
+    if (len > PY_SSIZE_T_MAX) return live_state_invalid();
+    if (s->reading) {
+        screen->last_reported_cwd = PyBytes_FromStringAndSize(NULL, (Py_ssize_t)len);
+        if (!screen->last_reported_cwd) return false;
+    }
+    return live_state_io(s, PyBytes_AS_STRING(screen->last_reported_cwd), len);
+}
+
+static bool
+live_reading_target(LiveState *s, ReadingTarget *target, bool legacy) {
+    if (!legacy) return LIVE_FIELD(s, *target);
+    uint32_t direction;
+    if (!LIVE_FIELD(s, direction)) return false;
+    if (direction > 5) return live_state_invalid();
+    *target = (ReadingTarget){.kind = direction};
+    return true;
+}
+
+// The ABI of the cell and interpreter records is versioned by the launcher
+// probe. Store cell rows in logical order without any renderer-owned objects.
+static bool
+screen_live_state(Screen *self, LiveState *s, bool legacy_reading_targets) {
+    unsigned rows = self->lines, cols = self->columns;
+    bool alt = self->linebuf == self->alt_linebuf;
+    if (!LIVE_FIELD(s, rows) || !LIVE_FIELD(s, cols) || !LIVE_FIELD(s, alt)) return false;
+    if (!rows || !cols) return live_state_invalid();
+    if (s->reading && !screen_resize(self, rows, cols)) return false;
+
+    char_type entries = tc_num_entries(self->text_cache);
+    if (!LIVE_FIELD(s, entries)) return false;
+    for (char_type i = 0; i < entries; i++) {
+        RAII_ListOfChars(chars);
+        if (!s->reading) tc_chars_at_index(self->text_cache, i, &chars);
+        if (!LIVE_FIELD(s, chars.count)) return false;
+        if (!chars.count || chars.count > MAX_NUM_CODEPOINTS_PER_CELL) return live_state_invalid();
+        ensure_space_for_chars(&chars, chars.count);
+        if (!live_state_io(s, chars.chars, chars.count * sizeof(chars.chars[0]))) return false;
+        if (s->reading && (tc_get_or_insert_chars(self->text_cache, &chars) != i ||
+            tc_num_entries(self->text_cache) != i + 1)) return live_state_invalid();
+    }
+
+    const DeepColors *original = tc_deep_colors_if_present(self->text_cache);
+    size_t slots = original ? deep_colors_slots(original) : 0;
+    if (!LIVE_FIELD(s, slots)) return false;
+    if (slots > DEEP_COLORS_ADDRESSABLE) return live_state_invalid();
+    RAII_ALLOC(color_type, remap, s->reading && slots ? calloc(slots, sizeof(*remap)) : NULL);
+    if (s->reading && slots && !remap) { PyErr_NoMemory(); return false; }
+    ScreenLiveState screen = {.deep_colors = remap, .num_deep_colors = slots, .legacy_reading_targets = legacy_reading_targets};
+    if (s->reading && slots) {
+        RAII_ALLOC(DeepColor, colors, malloc(slots * sizeof(*colors)));
+        if (!colors) { PyErr_NoMemory(); return false; }
+        if (!live_state_io(s, colors, slots * sizeof(*colors))) return false;
+        DeepColors *dest = tc_deep_colors(self->text_cache);
+        if (!dest) { PyErr_NoMemory(); return false; }
+        for (size_t i = 0; i < slots; i++) {
+            if (colors[i].gamut & DEEP_COLOR_ALLOCATED) {
+                remap[i] = deep_colors_intern(dest, colors[i]);
+                if (!remap[i]) { PyErr_NoMemory(); return false; }
+            }
+        }
+    } else if (slots && !live_state_io(s, (void *)deep_colors_data(original), slots * sizeof(DeepColor))) return false;
+
+    if (!hyperlink_live_state(self->hyperlink_pool, s) || !history_live_state(self->historybuf, s, &screen)) return false;
+    LineBuf *buffers[] = {self->main_linebuf, self->alt_linebuf};
+    for (size_t b = 0; b < arraysz(buffers); b++) {
+        LineBuf *buf = buffers[b];
+        for (index_type y = 0; y < rows; y++) {
+            Line line = {.text_cache = self->text_cache};
+            linebuf_init_line_at(buf, y, &line);
+            if (!live_state_line(s, &screen, &line)) return false;
+            if (s->reading) buf->line_attrs[y] = line.attrs;
+        }
+    }
+
+#define FIELD(x) LIVE_FIELD(s, self->x)
+    if (!live_cursor(s, &screen, self->cursor) || !live_savepoint(s, &screen, &self->main_savepoint) ||
+        !live_savepoint(s, &screen, &self->alt_savepoint) || !live_charset(s, &self->charset) ||
+        !live_colors(s, self->color_profile) || !FIELD(modes) || !FIELD(saved_modes) ||
+        !FIELD(margin_top) || !FIELD(margin_bottom) || !FIELD(scrolled_by) || !FIELD(pixel_scroll_offset_y) ||
+        !FIELD(flow) || !live_reading_target(s, &self->reading_target, legacy_reading_targets) ||
+        !FIELD(physical_lines) || !FIELD(physical_columns) ||
+        !FIELD(magnification) || !FIELD(scroll_reports) || !FIELD(prompt_settings) || !FIELD(last_visited_prompt) ||
+        !FIELD(last_graphic_char) || !FIELD(active_hyperlink_id) || !FIELD(main_key_encoding_flags) ||
+        !FIELD(alt_key_encoding_flags) || !FIELD(multiline_chars_used) || !FIELD(multiline_chars_cut_off_at_bottom) ||
+        !FIELD(has_translucent_cells) || !FIELD(sgr_blink_was_used) || !FIELD(display_events) ||
+        !FIELD(keyboard_participant_events) || !FIELD(low_latency) || !FIELD(frame_feedback) ||
+        !FIELD(gesture.mode) || !FIELD(pointer.mode) || !FIELD(visibility_state) || !FIELD(progress_state) || !FIELD(progress_percent) ||
+        !FIELD(progress_indeterminate_anim_at) || !FIELD(command_state) || !FIELD(alternate_screen) ||
+        !FIELD(has_activity_since_last_focus) || !live_selections(s, &self->selections) ||
+        !live_extra_cursors(s, &self->extra_cursors) || !live_reported_cwd(s, self) ||
+        !live_state_io(s, self->main_tabstops, cols * sizeof(bool)) ||
+        !live_state_io(s, self->alt_tabstops, cols * sizeof(bool)) ||
+        !vt_parser_live_state(self->vt_parser, s)) return false;
+#undef FIELD
+    if (self->reading_target.kind > 7 || self->reading_target.x < -(long long)UINT32_MAX || self->reading_target.x > UINT32_MAX ||
+        self->reading_target.y < -(long long)UINT32_MAX || self->reading_target.y > UINT32_MAX) return live_state_invalid();
+
+    size_t pending = self->write_buf_used - self->write_buf_start;
+    if (!LIVE_FIELD(s, pending)) return false;
+    if (s->reading) {
+        if (pending > self->write_buf_sz) {
+            uint8_t *data = PyMem_RawRealloc(self->write_buf, pending);
+            if (!data) { PyErr_NoMemory(); return false; }
+            self->write_buf = data;
+            self->write_buf_sz = pending;
+        }
+        self->write_buf_start = 0;
+        self->write_buf_used = pending;
+    }
+    if (pending && !live_state_io(s, self->write_buf + self->write_buf_start, pending)) return false;
+    if (s->reading) {
+        self->linebuf = alt ? self->alt_linebuf : self->main_linebuf;
+        self->grman = alt ? self->alt_grman : self->main_grman;
+        grman_set_flow(self->main_grman, self->flow);
+        grman_set_flow(self->alt_grman, self->flow);
+        self->tabstops = alt ? self->alt_tabstops : self->main_tabstops;
+        self->key_encoding_flags = alt ? self->alt_key_encoding_flags : self->main_key_encoding_flags;
+        self->is_dirty = self->scroll_changed = self->color_profile->dirty = true;
+    }
+    return true;
+}
+
+static PyObject *
+live_upgrade_state(Screen *self, PyObject *args) {
+    LiveState s;
+    int reading, format_version = 2;
+    if (!PyArg_ParseTuple(args, "Op|i", &s.file, &reading, &format_version)) return NULL;
+    if (format_version != 2 && !(format_version == 1 && reading)) {
+        live_state_invalid();
+        return NULL;
+    }
+    s.reading = reading;
+    if (!reading && (grman_has_any_images(self->main_grman) || grman_has_any_images(self->alt_grman) ||
+        self->paused_rendering.expires_at || self->ink.num_strokes || self->dnd_chunking.active)) {
+        PyErr_SetString(PyExc_RuntimeError, "A pane has graphics or an in-progress update that cannot be handed over");
+        return NULL;
+    }
+    if (!screen_live_state(self, &s, format_version == 1)) return NULL;
+    Py_RETURN_NONE;
+}
+
 static PyMethodDef methods[] = {
+    {"live_upgrade_state", (PyCFunction)live_upgrade_state, METH_VARARGS, NULL},
     SCREEN_SEARCH_METHODS
     METHODB(test_create_write_buffer, METH_NOARGS),
     METHODB(test_commit_write_buffer, METH_VARARGS),
@@ -8502,7 +8830,10 @@ static PyMethodDef methods[] = {
         MND(cursor_up, METH_VARARGS) MND(cursor_up1, METH_VARARGS) MND(cursor_down, METH_VARARGS) MND(cursor_down1, METH_VARARGS)
             MND(cursor_forward, METH_VARARGS){"index", (PyCFunction)xxx_index, METH_VARARGS, ""},
     {"has_selection", (PyCFunction)has_selection, METH_VARARGS, ""},
+    MND(image_glyphs, METH_NOARGS)
     MND(image_descriptions, METH_NOARGS)
+    MND(send_selection_action, METH_O)
+    MND(send_application_action, METH_O)
     MND(as_text, METH_VARARGS) MND(as_text_non_visual, METH_VARARGS) MND(as_text_for_history_buf, METH_VARARGS) MND(as_text_alternate, METH_VARARGS)
         MND(cmd_output, METH_VARARGS) MND(tab, METH_NOARGS) MND(backspace, METH_NOARGS) MND(linefeed, METH_NOARGS) MND(carriage_return, METH_NOARGS)
             MND(set_tab_stop, METH_NOARGS) MND(clear_tab_stop, METH_VARARGS) MND(reset_tab_stops, METH_NOARGS) MND(start_selection, METH_VARARGS)
@@ -8545,6 +8876,7 @@ static PyMemberDef members[] = {
     {"cursor", T_OBJECT_EX, offsetof(Screen, cursor), READONLY, "cursor"},
     {"vt_parser", T_OBJECT_EX, offsetof(Screen, vt_parser), READONLY, "vt_parser"},
     {"last_reported_cwd", T_OBJECT, offsetof(Screen, last_reported_cwd), READONLY, "last_reported_cwd"},
+    {"application_selection", T_OBJECT, offsetof(Screen, application_selection), READONLY, "Application-provided selection text"},
     {"grman", T_OBJECT_EX, offsetof(Screen, grman), READONLY, "grman"},
     {"color_profile", T_OBJECT_EX, offsetof(Screen, color_profile), READONLY, "color_profile"},
     {"linebuf", T_OBJECT_EX, offsetof(Screen, linebuf), READONLY, "linebuf"},

@@ -83,6 +83,8 @@ encode_mouse_event_impl(const MousePosition *mpos, int mouse_tracking_protocol, 
             break;
         case LEAVE:
             if (mouse_tracking_protocol != SGR_PIXEL_PROTOCOL) return 0;
+            // The receiving application ignores the coordinates in a leave report.
+            // Emit legal CSI parameters even when the pointer is outside the pane.
             cb = LEAVE_INDICATOR | MOTION_INDICATOR;
             break;
         default:
@@ -97,8 +99,8 @@ encode_mouse_event_impl(const MousePosition *mpos, int mouse_tracking_protocol, 
     int x = mpos->cell_x + 1, y = mpos->cell_y + 1;
     switch (mouse_tracking_protocol) {
         case SGR_PIXEL_PROTOCOL:
-            x = (int)round(mpos->global_x);
-            y = (int)round(mpos->global_y);
+            x = action == LEAVE ? 0 : 1 + (int)floor(mpos->global_x);
+            y = action == LEAVE ? 0 : 1 + (int)floor(mpos->global_y);
             /* fallthrough */
         case SGR_PROTOCOL: return snprintf(mouse_event_buf, sizeof(mouse_event_buf), "<%d;%d;%d%s", cb, x, y, action == RELEASE ? "m" : "M"); break;
         case URXVT_PROTOCOL: return snprintf(mouse_event_buf, sizeof(mouse_event_buf), "%d;%d;%dM", cb + 32, x, y); break;
@@ -1210,6 +1212,14 @@ mouse_region(bool detect_borders, bool detect_title_bar) {
     }
     return ans;
 }
+
+#ifdef __APPLE__
+id_type
+pane_at_mouse_position(void) {
+    const MouseRegion region = mouse_region(false, false);
+    return region.window ? region.window->id : 0;
+}
+#endif
 
 void
 focus_in_event(void) {

@@ -15,6 +15,15 @@
   https://github.com/adamdeprince/silkie/tree/silkie for developers and LLMs.
 - The reference sources are in `docs/silkie/`. Build them with `make html`.
   Keep the shared Goblin Core palette and the formal technical-document layout.
+- Version checkpoint serialization and terminal protocols at deployment
+  boundaries. Keep the deployed version for backward-compatible changes. For
+  incompatible changes, compare against the last deployed format or protocol
+  and advance its version once for the deployment, regardless of how many
+  edits, builds, or agent turns went into it. Keep intermediate development
+  revisions under the same pending version.
+- A newer Silkie build must support live upgrades from every older deployed
+  checkpoint version. When changing the format, keep readers or migrations for
+  older deployed formats and verify that the handoff accepts their checkpoints.
 
 - Follow `/Users/adam/AGENTS.md` on this machine. Avoid arbitrary limits and
   fixed-size buffers where growing or input-sized storage works. A feature

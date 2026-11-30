@@ -283,6 +283,8 @@
 <li class="toctree-l2"><a class="reference internal" href="pointer-image-protocol.html">图像指针扩展</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ink-protocol.html">终端侧墨迹</a></li>
 <li class="toctree-l2"><a class="reference internal" href="notification-routing.html">Desktop notification routing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="selection-protocol.html">Application selection protocol</a></li>
+<li class="toctree-l2"><a class="reference internal" href="application-actions-protocol.html">Application commands</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ssh-agent-protocol.html">SSH agent transport</a></li>
 <li class="toctree-l2"><a class="reference internal" href="accessibility.html">无障碍功能</a></li>
 <li class="toctree-l2"><a class="reference internal" href="vector-protocol.html">矢量图像</a></li>
@@ -402,7 +404,7 @@
 </section>
 <section id="silkie-extension-map">
 <h2>Silkie 扩展导览<a class="headerlink" href="#silkie-extension-map" title="链接到此标题。">¶</a></h2>
-<p>以下链接打开 Silkie 规范，其中包含传输格式、回复和实现细节。<a class="reference internal" href="reference.html"><span class="doc">Silkie 扩展参考手册</span></a> 也按类别列出这些规范。</p>
+<p>下表链接到 Silkie 的协议规范，其中包含传输格式、回复和实现细节。桌面功能和工具见 <a class="reference internal" href="index.html#features"><span class="std std-ref">功能列表</span></a>，完整手册见 <a class="reference internal" href="reference.html"><span class="doc">Silkie 扩展参考手册</span></a>。</p>
 <div class="table-wrapper colwidths-given docutils container" id="id3">
 <table class="docutils align-default" id="id3">
 <caption><span class="caption-text">Silkie 规范及其前置知识</span><a class="headerlink" href="#id3" title="链接到此表格。">¶</a></caption>
@@ -423,32 +425,43 @@
 <td><p>OSC 与 ST 控制字符串封装</p></td>
 </tr>
 <tr class="row-odd"><td><p>输入</p></td>
-<td><p><a class="reference internal" href="tablet-protocol.html"><span class="doc">数位板指针协议</span></a>; <a class="reference internal" href="scroll-protocol.html"><span class="doc">滚动协议</span></a>; <a class="reference internal" href="gesture-protocol.html"><span class="doc">触控板手势协议</span></a>;
-<a class="reference internal" href="haptic-protocol.html"><span class="doc">触觉反馈协议</span></a></p></td>
+<td><p><a class="reference internal" href="tablet-protocol.html"><span class="doc">数位板指针协议</span></a>、<a class="reference internal" href="scroll-protocol.html"><span class="doc">滚动协议</span></a>、<a class="reference internal" href="gesture-protocol.html"><span class="doc">触控板手势协议</span></a>、<a class="reference internal" href="haptic-protocol.html"><span class="doc">触觉反馈协议</span></a>、<a class="reference internal" href="window-actions.html#keyboard-sharing"><span class="std std-ref">键盘参与者报告</span></a></p></td>
 <td><p>通用封装与各协议的探测规则</p></td>
 </tr>
 <tr class="row-even"><td><p>矢量渲染与墨迹</p></td>
-<td><p><a class="reference internal" href="vector-protocol.html"><span class="doc">矢量图像</span></a>; <a class="reference internal" href="ink-protocol.html"><span class="doc">终端侧墨迹</span></a>; <a class="reference internal" href="gpu-surface-protocol.html"><span class="doc">GPU 表面（零拷贝）</span></a></p></td>
+<td><p><a class="reference internal" href="vector-protocol.html"><span class="doc">矢量图像</span></a>、<a class="reference internal" href="ink-protocol.html"><span class="doc">终端侧墨迹</span></a>、<a class="reference internal" href="gpu-surface-protocol.html"><span class="doc">GPU 表面（零拷贝）</span></a></p></td>
 <td><p>kitty 图形；墨迹功能所需的数位板输入</p></td>
 </tr>
-<tr class="row-odd"><td><p>色彩与透明度</p></td>
+<tr class="row-odd"><td><p>栅格图像</p></td>
+<td><p><a class="reference internal" href="packed-image-protocol.html"><span class="doc">Packed image formats</span></a>、<a class="reference internal" href="palette-image-protocol.html"><span class="doc">Palette images</span></a>、<a class="reference internal" href="precision-image-protocol.html"><span class="doc">High precision images</span></a>、<a class="reference internal" href="image-tiling.html"><span class="doc">Large images and image storage</span></a></p></td>
+<td><p>kitty 图形协议</p></td>
+</tr>
+<tr class="row-even"><td><p>色彩与透明度</p></td>
 <td><p><a class="reference internal" href="hdr-protocol.html"><span class="doc">HDR 亮度协议</span></a>; <a class="reference internal" href="wide-gamut-protocol.html"><span class="doc">广色域颜色</span></a>; <a class="reference internal" href="deep-color-protocol.html"><span class="doc">Deep colors</span></a>;
 <a class="reference internal" href="cell-alpha-protocol.html"><span class="doc">字符单元背景透明度</span></a></p></td>
 <td><p>SGR、kitty 图形、显示信息</p></td>
 </tr>
-<tr class="row-even"><td><p>字体族与排版</p></td>
-<td><p><a class="reference internal" href="font-protocol.html"><span class="doc">字体选择协议</span></a></p></td>
+<tr class="row-odd"><td><p>字体与书写方向</p></td>
+<td><p><a class="reference internal" href="font-protocol.html"><span class="doc">字体选择协议</span></a>、<a class="reference internal" href="flow-protocol.html"><span class="doc">书写方向与朗读顺序</span></a></p></td>
 <td><p>SGR、kitty 字体配置与文本尺寸</p></td>
+</tr>
+<tr class="row-even"><td><p>无障碍与应用操作</p></td>
+<td><p><a class="reference internal" href="accessibility.html"><span class="doc">无障碍功能</span></a>、<a class="reference internal" href="selection-protocol.html"><span class="doc">Application selection protocol</span></a>、<a class="reference internal" href="application-actions-protocol.html"><span class="doc">Application commands</span></a></p></td>
+<td><p>原生屏幕阅读器、菜单命令和 kitty 剪贴板协议</p></td>
 </tr>
 <tr class="row-odd"><td><p>图像光标</p></td>
 <td><p><a class="reference internal" href="pointer-image-protocol.html"><span class="doc">图像指针扩展</span></a></p></td>
 <td><p>kitty 指针形状与图形</p></td>
 </tr>
 <tr class="row-even"><td><p>显示与时序</p></td>
-<td><p><a class="reference internal" href="display-protocol.html"><span class="doc">显示信息协议</span></a>; <a class="reference internal" href="latency-protocol.html"><span class="doc">低延迟协议</span></a>; <a class="reference internal" href="frame-protocol.html"><span class="doc">画面呈现协议</span></a></p></td>
+<td><p><a class="reference internal" href="display-protocol.html"><span class="doc">显示信息协议</span></a>、<a class="reference internal" href="latency-protocol.html"><span class="doc">低延迟协议</span></a>、<a class="reference internal" href="frame-protocol.html"><span class="doc">画面呈现协议</span></a>、<a class="reference internal" href="spatial-protocol.html"><span class="doc">Spatial display and depth</span></a></p></td>
 <td><p>通用封装与各协议定义的时钟和单位</p></td>
 </tr>
-<tr class="row-odd"><td><p>设置与工具</p></td>
+<tr class="row-odd"><td><p>远程会话</p></td>
+<td><p><a class="reference internal" href="notification-routing.html"><span class="doc">Desktop notification routing</span></a>、<a class="reference internal" href="ssh-agent-protocol.html"><span class="doc">SSH agent transport</span></a></p></td>
+<td><p>kitty 桌面通知与 SSH 代理协议</p></td>
+</tr>
+<tr class="row-even"><td><p>设置与工具</p></td>
 <td><p><a class="reference internal" href="configuration.html"><span class="doc">Silkie 配置</span></a>; <a class="reference internal" href="show-pointer.html"><span class="doc">显示指针信息</span></a>; <a class="reference internal" href="window-actions.html"><span class="doc">窗口操作</span></a></p></td>
 <td><p>kitty 配置、按键映射和 kitten 工具</p></td>
 </tr>

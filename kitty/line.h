@@ -92,7 +92,10 @@ typedef union CPUCell {
         // indeterminate by initializers, and clang on arm64 fills them with
         // stack garbage, making cells with identical contents compare unequal.
         char_type reading_direction : 3;
-        char_type padding : 14;
+        char_type reading_break : 1, reading_x_negative : 1, reading_y_negative : 1;
+        char_type padding : 11;
+        // A logical coordinate or displacement spans the full unsigned grid.
+        uint32_t reading_x, reading_y;
     };
     struct {
         char_type ch_and_idx : sizeof(char_type) * 8;
@@ -100,7 +103,7 @@ typedef union CPUCell {
         char_type : 32;
     };
 } CPUCell;
-static_assert(sizeof(CPUCell) == 12, "Fix the ordering of CPUCell");
+static_assert(sizeof(CPUCell) == 20, "Fix the ordering of CPUCell");
 
 typedef union LineAttrs {
     struct {

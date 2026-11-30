@@ -2228,6 +2228,13 @@ typedef void (*GLFWtabletpadfun)(GLFWwindow *, const GLFWTabletPadEvent *);
  *  @ingroup input
  */
 typedef void (*GLFWkeyboardfun)(GLFWwindow *, GLFWkeyevent *);
+typedef bool (*GLFWkeyboarddevicefun)(uint64_t target, uint64_t participant, const GLFWkeyevent *event, bool joined);
+typedef void (*GLFWkeyboardfocusfun)(uint64_t participant, uint64_t target, void *context);
+typedef void (*GLFWpairpointerpanefun)(GLFWwindow *, uint64_t participant);
+
+typedef enum { GLFW_EDIT_NONE, GLFW_EDIT_CUT, GLFW_EDIT_SELECT_ALL } GLFWEditAction;
+// When perform is false, query whether the focused terminal handles the action.
+typedef bool (*GLFWeditactionfun)(GLFWwindow *, GLFWEditAction action, bool perform);
 
 typedef enum {
     GLFW_DRAG_DATA_REQUEST, // request data for specified mime type

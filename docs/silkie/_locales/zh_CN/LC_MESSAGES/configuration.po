@@ -503,6 +503,27 @@ msgstr "macOS 功能键"
 msgid "Plain F11 sends ``ESC [ 23 ~`` to a terminal program using legacy key reporting. Use ``kitten show-key`` to see the received event. A shell prompt may have no visible action bound to it. If macOS reserves F11 for Show Desktop, either change that shortcut in **System Settings → Keyboard → Keyboard Shortcuts → Mission Control**, or start Silkie with ``--grab-keyboard`` to request system shortcuts while it is frontmost. macOS may require Accessibility permission for the latter. On media-first keyboards, use Fn-F11 for the function key."
 msgstr "使用传统按键报告时，单按 F11 会向终端程序发送 ``ESC [ 23 ~``。使用 ``kitten show-key`` 查看接收到的事件。shell 提示符可能没有为此键绑定可见操作。如果 macOS 将 F11 保留给“显示桌面”，可在 **系统设置 → 键盘 → 键盘快捷键 → 调度中心** 中更改快捷键，或以 ``--grab-keyboard`` 启动 Silkie，请求在前台接收系统快捷键。macOS 可能要求授予辅助功能权限。如果键盘默认使用媒体键，请按 Fn-F11 输入功能键。"
 
+msgid "Magic Keyboard with Numeric Keypad"
+msgstr "带数字小键盘的妙控键盘"
+
+msgid "Use ``f13`` through ``f19`` for the extra function keys. macOS may reserve some function keys for system shortcuts, such as display brightness."
+msgstr "额外的功能键使用 ``f13`` 到 ``f19``。macOS 可能将部分功能键保留给系统快捷键，例如调节显示器亮度。"
+
+msgid "Use ``0`` through ``9`` for the number row, and ``kp_0`` through ``kp_9`` for the keypad."
+msgstr "主键盘数字行使用 ``0`` 到 ``9``，数字小键盘使用 ``kp_0`` 到 ``kp_9``。"
+
+msgid "Use ``kp_decimal``, ``kp_divide``, ``kp_multiply``, ``kp_subtract``, ``kp_add``, ``kp_equal``, and ``kp_enter`` for the keypad operators and Enter. For Clear, use ``kp_clear`` or ``num_lock``."
+msgstr "数字小键盘的运算符和回车键使用 ``kp_decimal``、``kp_divide``、``kp_multiply``、``kp_subtract``、``kp_add``、``kp_equal`` 和 ``kp_enter``。清除键使用 ``kp_clear`` 或 ``num_lock``。"
+
+msgid "Use ``backspace`` for the Delete key above Return and ``delete`` for the forward Delete key in the navigation cluster."
+msgstr "回车键上方的 Delete 键使用 ``backspace``，导航键区的向前删除键使用 ``delete``。"
+
+msgid "For example, these three keys can open different panes or tabs::"
+msgstr "例如，可以用下面三个键打开不同方向的窗格或新的标签页::"
+
+msgid "Use ``kitten show-key -m kitty`` to inspect the keys as a terminal application receives them. Run it with keys that have no active Silkie mapping, since mapped keys trigger their actions before reaching the program."
+msgstr "运行 ``kitten show-key -m kitty`` 可以查看终端应用程序收到的按键。请用当前在 Silkie 中没有绑定的键测试，因为已绑定的按键会优先触发相应操作。"
+
 #: docs/silkie/configuration.rst:632
 msgid "Default: ``right down``."
 msgstr "默认值：``right down``。"

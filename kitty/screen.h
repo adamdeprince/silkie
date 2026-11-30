@@ -15,6 +15,28 @@
 
 typedef enum ScrollTypes { SCROLL_LINE = -999999, SCROLL_PAGE, SCROLL_FULL } ScrollType;
 
+typedef enum SelectionAction {
+    SELECTION_ACTION_CUT = 1,
+    SELECTION_ACTION_SELECT_ALL = 2,
+} SelectionAction;
+
+// x/y are physical cell displacements for relative targets, logical pane coordinates for absolute targets.
+typedef struct {
+    long long x, y;
+    unsigned kind;
+    bool line_break;
+} ReadingTarget;
+
+static inline void
+cell_set_reading_target(CPUCell *cell, ReadingTarget t) {
+    cell->reading_direction = t.kind;
+    cell->reading_break = t.line_break;
+    cell->reading_x = (uint32_t)llabs(t.x);
+    cell->reading_y = (uint32_t)llabs(t.y);
+    cell->reading_x_negative = t.x < 0;
+    cell->reading_y_negative = t.y < 0;
+}
+
 typedef struct DnDCommand {
     char type;
     unsigned more;
@@ -264,7 +286,7 @@ typedef struct {
         unsigned int columns,
         lines, margin_top, margin_bottom, scrolled_by, pixel_scroll_offset_y;
     unsigned flow, default_flow, physical_lines, physical_columns;
-    unsigned reading_direction;  // 0 = logical order, 1..4 = right, left, down, up, 5 = end
+    ReadingTarget reading_target;
     CellPixelSize cell_size;
     PaneMagnification magnification;
     double desktop_magnification;
@@ -274,6 +296,9 @@ typedef struct {
     OverlayLine overlay_line;
     id_type window_id;
     Selections selections, url_ranges;
+    PyObject *application_selection;
+    unsigned selection_actions;
+    uint32_t application_actions;
     struct {
         unsigned int scrolled_by;
         index_type lines, columns;
@@ -334,6 +359,7 @@ typedef struct {
     bool has_focus;
     uint8_t visibility_state; // 0 = unknown, 1 = potentially visible, 2 = not visible
     bool display_events; // display protocol mode, see docs/display-protocol.rst
+    bool keyboard_participant_events;
     bool low_latency; // skip input batching for this window, see docs/latency-protocol.rst
     struct {
         bool on, pending; // frame presentation feedback, see docs/frame-protocol.rst
@@ -470,12 +496,18 @@ void screen_save_mode(Screen *, unsigned int);
 bool write_escape_code_to_child(Screen *self, unsigned char which, const char *data);
 void screen_visibility_changed(Screen *self, bool potentially_visible);
 void screen_caps_query(Screen *self, const char *data, size_t sz);
+void screen_keyboard_participants(Screen *self, const char *data, size_t sz);
 void screen_font_protocol(Screen *self, const char *data, size_t sz);
 void screen_accessibility_protocol(Screen *self, const char *data, size_t size);
 void screen_flow_protocol(Screen *, const char *, size_t);
 bool screen_set_flow(Screen *, unsigned);
 void screen_logical_pointer(const Screen *, double *x, double *y, double unit);
 void screen_speech_protocol(Screen *self, const char *data, size_t size);
+void screen_selection_protocol(Screen *self, const char *data, size_t size);
+void screen_application_action_protocol(Screen *self, const char *data, size_t size);
+bool screen_application_action(Screen *self, const char *name, bool perform);
+void screen_set_application_selection(Screen *self, PyObject *text);
+bool screen_send_selection_action(Screen *self, SelectionAction action);
 void screen_depth_protocol(Screen *self, const char *data, size_t sz);
 void screen_reset_extension_modes(Screen *self);
 void screen_display_protocol(Screen *self, const char *data, size_t sz);

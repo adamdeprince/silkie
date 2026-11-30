@@ -284,6 +284,8 @@
 <li class="toctree-l2"><a class="reference internal" href="pointer-image-protocol.html">Image pointer extension</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ink-protocol.html">Terminal-side ink</a></li>
 <li class="toctree-l2"><a class="reference internal" href="notification-routing.html">Desktop notification routing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="selection-protocol.html">Application selection protocol</a></li>
+<li class="toctree-l2"><a class="reference internal" href="application-actions-protocol.html">Application commands</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ssh-agent-protocol.html">SSH agent transport</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="vector-protocol.html">Vector images</a></li>
@@ -488,10 +490,8 @@ The review shows one entry per visible virtual placement.</p>
 </section>
 <section id="label-text-and-make-announcements">
 <h2>Label text and make announcements<a class="headerlink" href="#label-text-and-make-announcements" title="Link to this heading">¶</a></h2>
-<p>Look for <code class="docutils literal notranslate"><span class="pre">a11y.2</span></code> in the <a class="reference internal" href="capabilities-protocol.html"><span class="doc">Extension capabilities protocol</span></a> reply to discover
-text labels and announcements. Image operations also accept version 2.</p>
 <p>After drawing text, send <code class="docutils literal notranslate"><span class="pre">set-text</span></code> to label a range of terminal cells:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">&lt;</span><span class="n">OSC</span><span class="o">&gt;</span> <span class="mi">777</span> <span class="p">;</span> <span class="n">a11y</span> <span class="p">;</span> <span class="n">v</span><span class="o">=</span><span class="mi">2</span> <span class="p">:</span> <span class="n">op</span><span class="o">=</span><span class="nb">set</span><span class="o">-</span><span class="n">text</span> <span class="p">:</span> <span class="nb">range</span><span class="o">=</span><span class="mi">7</span> <span class="p">:</span> <span class="n">row</span><span class="o">=</span><span class="mi">2</span> <span class="p">:</span> <span class="n">column</span><span class="o">=</span><span class="mi">1</span> <span class="p">:</span> <span class="n">end_row</span><span class="o">=</span><span class="mi">2</span> <span class="p">:</span> <span class="n">end_column</span><span class="o">=</span><span class="mi">4</span> <span class="p">:</span> <span class="n">role</span><span class="o">=</span><span class="n">prompt</span> <span class="p">:</span> <span class="n">label</span><span class="o">=</span><span class="n">Search</span> <span class="o">&lt;</span><span class="n">ST</span><span class="o">&gt;</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">&lt;</span><span class="n">OSC</span><span class="o">&gt;</span> <span class="mi">777</span> <span class="p">;</span> <span class="n">a11y</span> <span class="p">;</span> <span class="n">v</span><span class="o">=</span><span class="mi">1</span> <span class="p">:</span> <span class="n">op</span><span class="o">=</span><span class="nb">set</span><span class="o">-</span><span class="n">text</span> <span class="p">:</span> <span class="nb">range</span><span class="o">=</span><span class="mi">7</span> <span class="p">:</span> <span class="n">row</span><span class="o">=</span><span class="mi">2</span> <span class="p">:</span> <span class="n">column</span><span class="o">=</span><span class="mi">1</span> <span class="p">:</span> <span class="n">end_row</span><span class="o">=</span><span class="mi">2</span> <span class="p">:</span> <span class="n">end_column</span><span class="o">=</span><span class="mi">4</span> <span class="p">:</span> <span class="n">role</span><span class="o">=</span><span class="n">prompt</span> <span class="p">:</span> <span class="n">label</span><span class="o">=</span><span class="n">Search</span> <span class="o">&lt;</span><span class="n">ST</span><span class="o">&gt;</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">range</span></code> is a nonzero unsigned 32-bit ID local to the pane. The start is
@@ -505,14 +505,14 @@ Decorative ranges are omitted from accessible text.</p>
 its cells change, the pane is resized, or it switches terminal screens.
 Use <code class="docutils literal notranslate"><span class="pre">clear-text</span></code> with the same <code class="docutils literal notranslate"><span class="pre">range</span></code> ID to remove it explicitly.</p>
 <p>Send <code class="docutils literal notranslate"><span class="pre">announce</span></code> when an event occurs:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">&lt;</span><span class="n">OSC</span><span class="o">&gt;</span> <span class="mi">777</span> <span class="p">;</span> <span class="n">a11y</span> <span class="p">;</span> <span class="n">v</span><span class="o">=</span><span class="mi">2</span> <span class="p">:</span> <span class="n">op</span><span class="o">=</span><span class="n">announce</span> <span class="p">:</span> <span class="n">text</span><span class="o">=</span><span class="n">Search</span><span class="o">%</span><span class="mi">20</span><span class="n">failed</span> <span class="p">:</span> <span class="n">priority</span><span class="o">=</span><span class="n">assertive</span> <span class="o">&lt;</span><span class="n">ST</span><span class="o">&gt;</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">&lt;</span><span class="n">OSC</span><span class="o">&gt;</span> <span class="mi">777</span> <span class="p">;</span> <span class="n">a11y</span> <span class="p">;</span> <span class="n">v</span><span class="o">=</span><span class="mi">1</span> <span class="p">:</span> <span class="n">op</span><span class="o">=</span><span class="n">announce</span> <span class="p">:</span> <span class="n">text</span><span class="o">=</span><span class="n">Search</span><span class="o">%</span><span class="mi">20</span><span class="n">failed</span> <span class="p">:</span> <span class="n">priority</span><span class="o">=</span><span class="n">assertive</span> <span class="o">&lt;</span><span class="n">ST</span><span class="o">&gt;</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">text</span></code> is percent-encoded, nonempty, single-line UTF-8. The default
 <code class="docutils literal notranslate"><span class="pre">priority=polite</span></code> requests a normal announcement. <code class="docutils literal notranslate"><span class="pre">assertive</span></code> requests
 an interruption. Each command requests one announcement. Repainting the
 pane or updating a text label never requests it again.</p>
-<p>An optional <code class="docutils literal notranslate"><span class="pre">id</span></code> requests a version-2 acknowledgment. Statuses are <code class="docutils literal notranslate"><span class="pre">OK</span></code>,
+<p>An optional <code class="docutils literal notranslate"><span class="pre">id</span></code> requests an acknowledgment. Statuses are <code class="docutils literal notranslate"><span class="pre">OK</span></code>,
 <code class="docutils literal notranslate"><span class="pre">EINVAL</span></code> for coordinates outside the grid, <code class="docutils literal notranslate"><span class="pre">ENOENT</span></code> for an unknown
 range ID, <code class="docutils literal notranslate"><span class="pre">ENOTSUP</span></code> when native announcements are unavailable, and
 <code class="docutils literal notranslate"><span class="pre">ENOMEM</span></code> if allocating text fails. Malformed requests receive no reply.</p>
@@ -583,6 +583,64 @@ support:</p>
 on-demand interpretation action could use the placement ID to identify the
 image the user selects.</p>
 </section>
+<section id="graphic-glyphs-in-the-reading-order">
+<h2>Graphic glyphs in the reading order<a class="headerlink" href="#graphic-glyphs-in-the-reading-order" title="Link to this heading">¶</a></h2>
+<p>Use <code class="docutils literal notranslate"><span class="pre">op=set-glyphs</span></code> to describe characters in a graphic. Supply Kitty image and placement
+IDs in <code class="docutils literal notranslate"><span class="pre">i</span></code> and <code class="docutils literal notranslate"><span class="pre">p</span></code>, and a percent-encoded UTF-8 JSON array in <code class="docutils literal notranslate"><span class="pre">glyphs</span></code>.
+The operation atomically replaces the map on that placement. An empty array
+clears it. The optional request ID receives an <code class="docutils literal notranslate"><span class="pre">op=ack</span></code> reply with
+<code class="docutils literal notranslate"><span class="pre">OK</span></code>, <code class="docutils literal notranslate"><span class="pre">ENOENT</span></code>, <code class="docutils literal notranslate"><span class="pre">EINVAL</span></code>, or <code class="docutils literal notranslate"><span class="pre">ENOMEM</span></code>. An invalid update preserves
+the previous map. Deleting the placement releases its glyphs.</p>
+<p>For example, this decoded array describes two characters in the same raster:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">[</span>
+<span class="w">  </span><span class="p">{</span><span class="nt">"x"</span><span class="p">:</span><span class="mi">12</span><span class="p">,</span><span class="nt">"y"</span><span class="p">:</span><span class="mi">4</span><span class="p">,</span><span class="nt">"description"</span><span class="p">:</span><span class="s2">"Spring seal"</span><span class="p">,</span><span class="nt">"tts"</span><span class="p">:</span><span class="s2">"春"</span><span class="p">,</span><span class="nt">"next"</span><span class="p">:[</span><span class="s2">"relative"</span><span class="p">,</span><span class="mi">-8</span><span class="p">,</span><span class="mi">0</span><span class="p">]},</span>
+<span class="w">  </span><span class="p">{</span><span class="nt">"x"</span><span class="p">:</span><span class="mi">4</span><span class="p">,</span><span class="nt">"y"</span><span class="p">:</span><span class="mi">4</span><span class="p">,</span><span class="nt">"tts"</span><span class="p">:</span><span class="s2">"日"</span><span class="p">,</span><span class="nt">"next"</span><span class="p">:[</span><span class="s2">"cell"</span><span class="p">,</span><span class="mi">2</span><span class="p">,</span><span class="mi">6</span><span class="p">],</span><span class="nt">"break"</span><span class="p">:</span><span class="kc">true</span><span class="p">}</span>
+<span class="p">]</span>
+</pre></div>
+</div>
+<p>Each unique <code class="docutils literal notranslate"><span class="pre">(x,y)</span></code> marks one physical source pixel in the image. Scaling,
+cropping, pane direction and scrolling determine its location on screen.
+<code class="docutils literal notranslate"><span class="pre">description</span></code> supplies prose for image review. <code class="docutils literal notranslate"><span class="pre">tts</span></code> supplies the actual
+characters exposed to VoiceOver and AT-SPI as pane text. Either may be empty.
+Several graphic characters may occupy one terminal cell.</p>
+<p>The optional <code class="docutils literal notranslate"><span class="pre">next</span></code> array gives a mode and two coordinates. Use <code class="docutils literal notranslate"><span class="pre">absolute</span></code>
+or <code class="docutils literal notranslate"><span class="pre">relative</span></code> within the same placement’s source pixels. Use <code class="docutils literal notranslate"><span class="pre">cell</span></code> for a zero-based logical
+pane address or <code class="docutils literal notranslate"><span class="pre">cell-relative</span></code> for a physical displacement from the glyph’s
+pane cell. Either can target a native character or another placement. A cell address enters the first glyph declared at that
+cell. <code class="docutils literal notranslate"><span class="pre">break:</span> <span class="pre">true</span></code> requests a hard line break on that link. A glyph with
+no successor ends its chain. Independent heads are visited in logical pane
+order, using declaration order within a cell.</p>
+</section>
+<section id="editor-views">
+<h2>Editor views<a class="headerlink" href="#editor-views" title="Link to this heading">¶</a></h2>
+<p>To publish independently named editor views inside one pane, send <code class="docutils literal notranslate"><span class="pre">OSC</span> <span class="pre">777</span> <span class="pre">;</span> <span class="pre">a11y</span> <span class="pre">;</span> <span class="pre">v=1:op=view:view=ID:data=JSON</span> <span class="pre">ST</span></code> after painting.
+The view ID is a positive unsigned 32-bit integer scoped to the active pane.
+Percent-encode the UTF-8 JSON object. The first update supplies all fields.
+Later updates can replace individual fields atomically. Send
+<code class="docutils literal notranslate"><span class="pre">edit=[start,end,inserted_text]</span></code> with the new <code class="docutils literal notranslate"><span class="pre">revision</span></code> to update a source
+range in the previous document. Include <code class="docutils literal notranslate"><span class="pre">id</span></code> to
+request an acknowledgement.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">text</span></code> is the accessible document, including empty lines. <code class="docutils literal notranslate"><span class="pre">revision</span></code> is
+a positive integer identifying this document version.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">name</span></code> and <code class="docutils literal notranslate"><span class="pre">focused</span></code> identify the editor window holding focus.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">caret</span></code> is an insertion offset or null. <code class="docutils literal notranslate"><span class="pre">selection</span></code> is an anchor/focus pair
+or null. <code class="docutils literal notranslate"><span class="pre">visible</span></code> gives the first and last visible boundaries. All offsets
+count Unicode code points in <code class="docutils literal notranslate"><span class="pre">text</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">frame</span></code> is <code class="docutils literal notranslate"><span class="pre">[column,</span> <span class="pre">row,</span> <span class="pre">width,</span> <span class="pre">height]</span></code>. The origin is in logical pane
+cells. Extents use physical axes in reported pixels when <code class="docutils literal notranslate"><span class="pre">pixels</span></code> is true,
+or physical cells otherwise.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">rects</span></code> lists <code class="docutils literal notranslate"><span class="pre">[start,</span> <span class="pre">end,</span> <span class="pre">x,</span> <span class="pre">y,</span> <span class="pre">width,</span> <span class="pre">height]</span></code> for visible graphemes.
+Positions are relative to the physical top left of the frame in the same
+units as its extents. Equal offsets describe an insertion position.</p></li>
+</ul>
+<p>Native clients can ask to reveal text outside the viewport. Silkie sends
+<code class="docutils literal notranslate"><span class="pre">OSC</span> <span class="pre">777</span> <span class="pre">;</span> <span class="pre">a11y</span> <span class="pre">;</span> <span class="pre">v=1:op=reveal:view=ID:revision=N:offset=N</span> <span class="pre">ST</span></code> to the
+application. Match the view and revision before scrolling and publishing
+new rectangles. macOS also exposes <strong>Show previous text</strong> and <strong>Show next text</strong>
+actions. Use <code class="docutils literal notranslate"><span class="pre">op=clear-view:view=ID</span></code> to remove the object. A terminal reset
+or alternate-screen switch retires old views.</p>
+</section>
 </section>
 
         </article>
@@ -647,6 +705,8 @@ image the user selects.</p>
 <li><a class="reference internal" href="#label-text-and-make-announcements">Label text and make announcements</a></li>
 <li><a class="reference internal" href="#speech-over-the-terminal">Speech over the terminal</a></li>
 <li><a class="reference internal" href="#svg-example">SVG example</a></li>
+<li><a class="reference internal" href="#graphic-glyphs-in-the-reading-order">Graphic glyphs in the reading order</a></li>
+<li><a class="reference internal" href="#editor-views">Editor views</a></li>
 </ul>
 </li>
 </ul>

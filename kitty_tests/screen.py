@@ -1183,14 +1183,174 @@ class TestScreen(BaseTest):
         c = s.line(2).cursor_from(2)
         self.ae((c.gamut_fg, c.gamut_bg), (0, 0))
 
+    def test_application_selection(self):
+        from base64 import b64encode
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from kitty.window import Window
+
+        s = self.create_screen(cols=20)
+        w = SimpleNamespace(screen=s, text_for_selection=lambda: Window.text_for_selection(w))
+
+        def command(op, fields=b""):
+            parse_bytes(s, b"\x1b]777;selection;v=1:op=" + op + fields + b"\x1b\\")
+
+        def select(text):
+            command(b"set", b":text=" + b64encode(text.encode()))
+
+        text = 'Width e\u0301 界\t \n' * 100000
+        select('ignored on the main screen')
+        self.ae(w.text_for_selection(), '')
+        s.toggle_alt_screen()
+        with patch('kitty.window.set_clipboard_string') as clipboard:
+            select(text)
+            clipboard.assert_not_called()
+            self.assertTrue(Window.has_selection(w))
+            self.assertFalse(Window.copy_or_noop(w))
+            clipboard.assert_called_once_with(text)
+            command(b"set", b":text=!")
+            self.ae(w.text_for_selection(), text)
+            command(b"clear")
+            self.assertTrue(Window.copy_or_noop(w))
+
+        for word in ('first', 'second'):
+            select(word)
+            self.ae(w.text_for_selection(), word)
+        s.draw('status text')
+        command(b"screen", b":x=1:y=1:end_x=6:end_y=1")
+        self.ae(w.text_for_selection(), 'status')
+        select('application text')
+        s.toggle_alt_screen()
+        self.ae(w.text_for_selection(), '')
+        s.toggle_alt_screen()
+        select('cleared at reset')
+        s.reset()
+        self.ae(w.text_for_selection(), '')
+
+    def test_application_selection_actions(self):
+        import re
+        from types import SimpleNamespace
+
+        from kitty.window import Window
+
+        s = self.create_screen()
+        other = self.create_screen()
+        w = SimpleNamespace(screen=s)
+        c = s.callbacks
+        prefix = b'\x1b]777;selection;v=1:op='
+        st = b'\x1b\\'
+        cut = prefix + b'event:action=cut' + st
+        select_all = prefix + b'event:action=select-all' + st
+
+        def set_mode(fields, expected):
+            parse_bytes(s, prefix + b'mode' + fields + st)
+            self.ae(c.wtcbuf, prefix + b'mode:' + expected + st if expected else b'')
+            c.clear()
+
+        def events():
+            return re.sub(rb':t=[0-9]+(?=\x1b\\)', b'', c.wtcbuf)
+
+        self.assertTrue(Window.cut_to_clipboard(w))
+        self.assertTrue(Window.select_all(w))
+        set_mode(b'', b'cut=0:select-all=0')
+        set_mode(b':select-all=1', b'cut=0:select-all=1')
+        self.assertTrue(Window.cut_to_clipboard(w))
+        self.assertFalse(Window.select_all(w))
+        self.assertRegex(c.wtcbuf, rb':t=[0-9]+\x1b\\$')
+        self.ae(events(), select_all)
+        c.clear()
+        set_mode(b':cut=1:select-all=2', b'')
+        self.assertTrue(Window.cut_to_clipboard(w))
+        set_mode(b':cut=1', b'cut=1:select-all=1')
+        self.assertFalse(other.send_selection_action('cut'))
+        self.assertFalse(other.send_selection_action('select-all'))
+        parse_bytes(s, cut)
+        self.ae(c.wtcbuf, b'')
+        for _ in range(300):
+            self.assertFalse(Window.cut_to_clipboard(w))
+            self.assertFalse(Window.select_all(w))
+        self.ae(events(), (cut + select_all) * 300)
+        c.clear()
+        set_mode(b':cut=0', b'cut=0:select-all=1')
+        self.assertTrue(Window.cut_to_clipboard(w))
+        self.assertFalse(Window.select_all(w))
+        self.ae(events(), select_all)
+        c.clear()
+
+        for reset in (s.toggle_alt_screen, s.toggle_alt_screen, s.reset,
+                      lambda: parse_bytes(s, b'\x1b]133;A' + st),
+                      lambda: parse_bytes(s, b'\x1b]777;caps;v=1:op=reset' + st)):
+            set_mode(b':cut=1:select-all=1', b'cut=1:select-all=1')
+            self.assertFalse(Window.cut_to_clipboard(w))
+            self.assertFalse(Window.select_all(w))
+            reset()
+            c.clear()
+            self.assertTrue(Window.cut_to_clipboard(w))
+            self.assertTrue(Window.select_all(w))
+            self.ae(c.wtcbuf, b'')
+
+    def test_application_actions(self):
+        import re
+        from types import SimpleNamespace
+
+        from kitty.options.utils import parse_key_action
+        from kitty.window import Window
+
+        s = self.create_screen()
+        other = self.create_screen()
+        c = s.callbacks
+        window = SimpleNamespace(screen=s)
+        names = ('find', 'find-next', 'find-previous', 'find-selection', 'find-replace', 'undo', 'redo', 'open', 'save', 'save-as', 'print')
+        prefix, st = b'\x1b]777;actions;v=1:op=', b'\x1b\\'
+
+        def mode(fields, enabled):
+            parse_bytes(s, prefix + b'mode' + fields + st)
+            expected = b'' if enabled is None else prefix + b'mode' + b''.join(
+                f':{name}={int(name in enabled)}'.encode() for name in names
+            ) + st
+            self.ae(c.wtcbuf, expected)
+            c.clear()
+
+        mode(b'', ())
+        for name in names:
+            self.assertTrue(Window.application_action(window, name))
+        mode(b':undo=1', ('undo',))
+        mode(b':save=1:undo=2', None)
+        mode(b':undo=0:undo=1', None)
+        mode(b'', ('undo',))
+        self.ae(parse_key_action('application_action save-as').args, ('save-as',))
+        all_on = b''.join(f':{name}=1'.encode() for name in names)
+        mode(all_on, names)
+        parse_bytes(s, prefix + b'event:action=print:t=1' + st)
+        self.ae(c.wtcbuf, b'')
+        for _ in range(80):
+            for name in names:
+                self.assertFalse(Window.application_action(window, name))
+                self.assertFalse(other.send_application_action(name))
+        self.ae(re.findall(rb'event:action=([^:]+):t=[0-9]+\x1b\\', c.wtcbuf), [name.encode() for name in names] * 80)
+        c.clear()
+        mode(b':save=0', tuple(name for name in names if name != 'save'))
+        self.assertTrue(Window.application_action(window, 'save'))
+
+        for reset in (s.toggle_alt_screen, s.toggle_alt_screen, s.reset,
+                      lambda: parse_bytes(s, b'\x1b]133;A' + st),
+                      lambda: parse_bytes(s, b'\x1b]777;caps;v=1:op=reset' + st)):
+            mode(all_on, names)
+            reset()
+            c.clear()
+            mode(b'', ())
+            self.assertTrue(Window.application_action(window, 'print'))
+
     def test_caps_query(self):
         from kitty.constants import is_macos
 
         g = ',g' if is_macos else ''
+        keyboards = ',keyboard-participants.1' if is_macos else ''
         s = self.create_screen()
         c = s.callbacks
         parse_bytes(s, b'\x1b]777;caps;v=1:op=query:id=7\x1b\\')
-        self.ae(c.wtcbuf, f'\x1b]777;caps;v=1:op=cap:id=7:caps=3:ext=depth.1,flow.1,ssh-agent.1,a11y.1,a11y.2,caps.1,display.1,font.1,frame.1,gesture.1,haptic.1,ink.1,latency.1,scroll.1,speech.1,tablet-pointer.1:sgr=alpha,deep,gamut,hdr:media=d,f,t,s{g}:format=8,16,24,32,64,100,200,201,301,302,304,308,316,401,402,404,408,516,632,664\x1b\\'.encode())
+        self.ae(c.wtcbuf, f'\x1b]777;caps;v=1:op=cap:id=7:caps=3:ext=depth.1,flow.1,ssh-agent.1{keyboards},a11y.1,actions.1,caps.1,display.1,font.1,frame.1,gesture.1,haptic.1,ink.1,latency.1,scroll.1,selection.1,speech.1,tablet-pointer.1:sgr=alpha,deep,gamut,hdr:media=d,f,t,s{g}:format=8,16,24,32,64,100,200,201,301,302,304,308,316,401,402,404,408,516,632,664\x1b\\'.encode())
         c.clear()
         parse_bytes(s, b'\x1b]777;caps;v=2:op=query:id=7\x1b\\')
         parse_bytes(s, b'\x1b]777;caps;v=1:op=query\x1b\\')

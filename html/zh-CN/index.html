@@ -246,6 +246,7 @@
 <p>开源 · 主分支：<a class="reference external" href="https://github.com/adamdeprince/silkie/tree/silkie">silkie</a></p>
 </div>
 </div>
+<div class="home-demo docutils container">
 <link rel="stylesheet" href="../_static/demo/demo.css">
 <div class="browser-demo-window">
   <section class="demo-panel" id="demo-panel" aria-label="交互式 Silkie 终端">
@@ -262,13 +263,22 @@
   <a href="browser-demo.html?game=silkie-loophole" data-demo-game="silkie-loophole" target="silkie-silkie-loophole">Silkie Loophole</a> ·
   <a href="browser-demo.html?game=ground-stop" data-demo-game="ground-stop" target="silkie-ground-stop">Ground Stop</a> ·
   <a href="browser-demo.html?game=silkie-sprint" data-demo-game="silkie-sprint" target="silkie-silkie-sprint">Silkie Sprint</a> ·
-  <a href="browser-demo.html?game=silkie-scramble" data-demo-game="silkie-scramble" target="silkie-silkie-scramble">Silkie Scramble</a>.
+  <a href="browser-demo.html?game=silkie-scramble" data-demo-game="silkie-scramble" target="silkie-silkie-scramble">Silkie Scramble</a> ·
+  <a href="browser-demo.html?game=gobble-protocol" data-demo-game="gobble-protocol" target="silkie-gobble-protocol">Gobble Protocol</a>.
   使用<strong>全屏</strong>占满显示器。
   <a href="browser-ssh.html">SSH 设置</a> ·
   <a href="https://cheerpx.io/">由 CheerpX 提供支持</a></p>
 </div>
 <noscript><p>请启用 JavaScript 以运行 WebAssembly 终端。</p></noscript>
-<script type="module" src="../_static/demo/app.mjs"></script><div class="lineage docutils container">
+<script type="module" src="../_static/demo/app.mjs"></script><div class="recent-changes docutils container">
+<h2 id="recent-changes">近期更新</h2><ul class="simple">
+<li><p><a class="reference internal" href="flow-protocol.html"><span class="doc">竖排文字</span></a>：改变窗格的书写方向，同时保持文字直立。</p></li>
+<li><p><a class="reference external" href="flow-protocol.html#reading-order">屏幕阅读器朗读顺序</a>：逐字指定 VoiceOver 和 Orca 的朗读顺序。</p></li>
+<li><p><a class="reference external" href="accessibility.html#speech-over-the-terminal">终端语音</a>：将语音加入队列，并为每段语音单独设置发音选项。</p></li>
+</ul>
+</div>
+</div>
+<div class="lineage docutils container">
 <p class="rubric">协议规范与文档</p>
 <div class="lineage-silkie docutils container">
 <p><strong>03 / Silkie 扩展</strong></p>
@@ -284,58 +294,84 @@
 </div>
 </div>
 <section id="features">
-<h2>功能<a class="headerlink" href="#features" title="链接到此标题。">¶</a></h2>
-<p>应用可以按需探测和使用 Silkie 的扩展协议。实际支持情况取决于操作系统、输入设备、显示器和窗口合成器；各项规范说明了相应的能力与限制。</p>
-<section id="fonts-and-typography">
-<h3>字体与排版<a class="headerlink" href="#fonts-and-typography" title="链接到此标题。">¶</a></h3>
-<p>混用 Iosevka 的无衬线与板状衬线字体，选择从 Thin 到 Heavy 的字重，并控制两个方向的倾斜。按地区设置中日韩字体偏好，同时保持字符宽度和终端网格。字体文件需要单独安装；配置与转义序列见 <a class="reference internal" href="font-protocol.html"><span class="doc">字体选择协议</span></a>。</p>
+<span id="id1"></span><h2>功能<a class="headerlink" href="#features" title="链接到此标题。">¶</a></h2>
+<p>Silkie 在 kitty 基础上增添了下列桌面功能、工具和终端协议。应用可以在运行时 <a class="reference internal" href="capabilities-protocol.html"><span class="doc">查询扩展支持情况</span></a>。实际支持情况取决于操作系统、窗口合成器、显示器和输入设备。继承自 kitty 的行为见 <a class="reference external" href="https://sw.kovidgoyal.net/kitty/">kitty 手册</a>。</p>
+<section id="windows-tabs-and-scrollback">
+<h3>窗口、标签页与回滚历史<a class="headerlink" href="#windows-tabs-and-scrollback" title="链接到此标题。">¶</a></h3>
+<ul class="simple">
+<li><p><strong>在线升级</strong> 可原地替换 Silkie，同时保留 shell、SSH 会话、窗格布局和回滚历史。参见 <a class="reference internal" href="window-actions.html#live-upgrade"><span class="std std-ref">在线升级</span></a>。</p></li>
+<li><p><strong>原生标签页、菜单和设置</strong> 在 macOS 上使用 AppKit，在 Linux 上使用 GTK。可打开各自设有外观、shell、工作目录和环境变量的命名配置档，并在标签页设置中调整回滚历史和对比度。参见 <a class="reference external" href="https://github.com/adamdeprince/silkie/blob/silkie/docs/native-ui.rst">原生窗口与配置档</a>。</p></li>
+<li><p><strong>窗格操作</strong> 在当前窗格下方或右侧拆分，并保留周围布局。Silkie 还可终止无响应的窗格及其前台进程组。参见 <a class="reference internal" href="window-actions.html"><span class="doc">窗口操作</span></a>。</p></li>
+<li><p><strong>查找与回滚历史</strong> 提供原生即时查找，支持 Unicode 和正则表达式。回滚历史默认不限行数，并在后台用 zstd 压缩。参见 <a class="reference internal" href="configuration.html#find-in-terminal"><span class="std std-ref">查找终端输出</span></a> 和 <a class="reference internal" href="configuration.html#opt-scrollback_compression"><code class="xref std std-opt docutils literal notranslate"><span class="pre">scrollback_compression</span></code></a>。</p></li>
+</ul>
 </section>
-<section id="pen-touch-and-gestures">
-<h3>笔、触摸与手势<a class="headerlink" href="#pen-touch-and-gestures" title="链接到此标题。">¶</a></h3>
-<p>让应用获取压力、倾斜、触摸接触点、平滑滚动和手势事件。使用 <a class="reference internal" href="show-pointer.html"><span class="doc">show_pointer 工具</span></a> 查看设备上报的信息。</p>
-<p><a class="reference internal" href="tablet-protocol.html"><span class="doc">数位板输入</span></a> · <a class="reference internal" href="scroll-protocol.html"><span class="doc">滚动</span></a> · <a class="reference internal" href="gesture-protocol.html"><span class="doc">手势</span></a> · <a class="reference internal" href="haptic-protocol.html"><span class="doc">触觉反馈</span></a></p>
+<section id="input-and-collaboration">
+<h3>输入与协作<a class="headerlink" href="#input-and-collaboration" title="链接到此标题。">¶</a></h3>
+<ul class="simple">
+<li><p><strong>macOS 结对编程</strong> 可将实体键盘分配给不同窗格，并让应用识别各参与者。使用 Input Trial 识别与配对设备。全屏时，已配对的鼠标可通过独立指针为窗格设置焦点。参见 <a class="reference internal" href="window-actions.html#share-a-mac-with-multiple-keyboards"><span class="std std-ref">共享一台 Mac</span></a>。</p></li>
+<li><p><strong>数位板与触摸输入</strong> 可报告设备提供的压力、倾斜度、多个同时接触点及数位板控件。应用还可以使用带时间戳的 <a class="reference internal" href="scroll-protocol.html"><span class="doc">滚动增量</span></a>、<a class="reference internal" href="gesture-protocol.html"><span class="doc">手势报告</span></a> 和 <a class="reference internal" href="haptic-protocol.html"><span class="doc">触觉反馈</span></a>。参见 <a class="reference internal" href="tablet-protocol.html"><span class="doc">数位板指针协议</span></a>。</p></li>
+<li><p><strong>图像指针</strong> 允许应用用图形协议中的图像作为自定义指针，并指定其热点。参见 <a class="reference internal" href="pointer-image-protocol.html"><span class="doc">图像指针扩展</span></a>。</p></li>
+<li><p><strong>Mac 键盘映射</strong> 区分数字行和数字小键盘，包括小键盘的 Clear 键。可用 <code class="docutils literal notranslate"><span class="pre">--grab-keyboard</span></code> 请求接收系统保留的快捷键。参见 <a class="reference internal" href="configuration.html"><span class="doc">Silkie 配置</span></a>。</p></li>
+</ul>
 </section>
-<section id="vector-graphics-and-ink">
-<h3>矢量图形与墨迹<a class="headerlink" href="#vector-graphics-and-ink" title="链接到此标题。">¶</a></h3>
-<p>发送路径、带样式的文字和场景，由终端按显示尺寸渲染。支持会话字体、文本测量、嵌套窗口裁剪和 HDR 色彩。终端可随输入绘制笔迹，无需等待每个采样点往返应用。也可通过图形协议发送 <a class="reference internal" href="vector-protocol.html#svg-graphics"><span class="std std-ref">SVG 文档</span></a>，由 Silkie 按显示尺寸渲染。</p>
-<p><a class="reference internal" href="vector-protocol.html"><span class="doc">矢量图像</span></a> · <a class="reference internal" href="ink-protocol.html"><span class="doc">终端侧墨迹</span></a> · <a class="reference internal" href="gpu-surface-protocol.html"><span class="doc">GPU 表面</span></a></p>
-<p>Send one-, two-, four-, or eight-bit grayscale pixels and RGB565 without
-requiring compression; <a class="reference internal" href="packed-image-protocol.html"><span class="doc">Packed image formats</span></a> describes the compact
-wire encodings, independent of the display's color model.
-<a class="reference internal" href="palette-image-protocol.html"><span class="doc">Palette images</span></a> adds images of one- to eight-bit indices into a
-palette of RGBA colors that can be replaced without resending the pixels. Send
-16-bit gray, RGB10A2 and 16-bit RGBA at their full precision, encoded with
-sRGB, linear, PQ or HLG, so that HDR10 frames go to the GPU as they are; see
-<a class="reference internal" href="precision-image-protocol.html"><span class="doc">High precision images</span></a>. Images of any size are drawn, from tiles when they
-are larger than a GPU texture, with mipmaps when shown smaller than they are,
-and stay without a storage quota; see <a class="reference internal" href="image-tiling.html"><span class="doc">Large images and image storage</span></a>.</p>
+<section id="text-and-typography">
+<h3>文本与排版<a class="headerlink" href="#text-and-typography" title="链接到此标题。">¶</a></h3>
+<ul class="simple">
+<li><p><strong>字体角色</strong> 让应用为终端文本选择字体族、字重、斜体和倾斜度。Silkie 默认使用 Iosevka Extended，并支持按地区选择中日韩字体，同时保持终端网格。参见 <a class="reference internal" href="font-protocol.html"><span class="doc">字体选择协议</span></a>。</p></li>
+<li><p><strong>书写方向</strong> 让应用分别选择行内方向和换行方向，也支持字形保持直立的竖排。光标移动、换行、选区、图像和指针坐标都遵循逻辑网格。参见 <a class="reference internal" href="flow-protocol.html"><span class="doc">书写方向与朗读顺序</span></a>。</p></li>
+</ul>
 </section>
-<section id="accessibility">
-<h3>无障碍功能<a class="headerlink" href="#accessibility" title="链接到此标题。">¶</a></h3>
-<p>放大和平移当前窗格，同时保持终端网格不变。Silkie 按所选倍率重绘文字和矢量图形。可用键盘或屏幕阅读器查看当前窗格中的图表、示意图和其他图像的说明。程序可以为每个图像放置添加说明，并标记装饰性图像。参见 <a class="reference internal" href="accessibility.html"><span class="doc">无障碍功能</span></a>。</p>
+<section id="accessibility-and-application-controls">
+<h3>无障碍与应用操作<a class="headerlink" href="#accessibility-and-application-controls" title="链接到此标题。">¶</a></h3>
+<ul class="simple">
+<li><p><strong>窗格放大</strong> 可平移和缩放视图，同时保持终端网格尺寸。文本与矢量图形会按所选倍率重绘。参见 <a class="reference internal" href="accessibility.html"><span class="doc">无障碍功能</span></a>。</p></li>
+<li><p><strong>屏幕阅读器导航</strong> 将窗格内容提供给 VoiceOver 和 Orca。应用可为文本和图像添加标签，将字符单元与图形内的字形连成阅读顺序，或提供各自具有焦点、插入点、选区和字形位置的编辑器视图。也可以用键盘查阅图像描述。参见 <a class="reference internal" href="accessibility.html"><span class="doc">无障碍功能</span></a> 和 <a class="reference internal" href="flow-protocol.html"><span class="doc">书写方向与朗读顺序</span></a>。</p></li>
+<li><p><strong>播报与语音</strong> 允许应用向屏幕阅读器发送播报，或将合成语音加入队列，并指定声音、语言、语速和音高。参见 <a class="reference internal" href="accessibility.html"><span class="doc">无障碍功能</span></a>。</p></li>
+<li><p><strong>原生复制、剪切和全选</strong> 可使用应用管理的选区，包括以图形绘制的文本。应用也可以处理原生查找、查找与替换、撤销、重做、打开、保存和打印。参见 <a class="reference internal" href="selection-protocol.html"><span class="doc">Application selection protocol</span></a> 和 <a class="reference internal" href="application-actions-protocol.html"><span class="doc">Application commands</span></a>。</p></li>
+</ul>
 </section>
-<section id="find-in-terminal-output">
-<h3>查找终端输出<a class="headerlink" href="#find-in-terminal-output" title="链接到此标题。">¶</a></h3>
-<p>用 <strong>Edit → Find</strong> 搜索当前窗格及其压缩回滚历史。Silkie 会在输入时突出显示匹配项。快捷键和设置见 <a class="reference internal" href="configuration.html#find-in-terminal"><span class="std std-ref">查找终端输出</span></a>。</p>
+<section id="graphics-and-ink">
+<h3>图形与墨迹<a class="headerlink" href="#graphics-and-ink" title="链接到此标题。">¶</a></h3>
+<ul class="simple">
+<li><p><strong>保留式矢量图形</strong> 支持路径、渐变、带样式的文本、文本测量、嵌套裁剪和场景的增量编辑。Silkie 按显示尺寸渲染保留的场景与静态 SVG。参见 <a class="reference internal" href="vector-protocol.html"><span class="doc">矢量图像</span></a> 和 <a class="reference internal" href="vector-protocol.html#svg-graphics"><span class="std std-ref">SVG 传输</span></a>。</p></li>
+<li><p><strong>终端侧墨迹</strong> 随输入绘制具有压感的笔迹，应用可将笔迹纳入保留的场景。参见 <a class="reference internal" href="ink-protocol.html"><span class="doc">终端侧墨迹</span></a>。</p></li>
+<li><p><strong>栅格图像格式</strong> 包括紧凑灰度、RGB565、可替换的 RGBA 调色板，以及支持 sRGB、线性、PQ 或 HLG 传递函数的高精度灰度和彩色格式。参见 <a class="reference internal" href="packed-image-protocol.html"><span class="doc">Packed image formats</span></a>、<a class="reference internal" href="palette-image-protocol.html"><span class="doc">Palette images</span></a> 和 <a class="reference internal" href="precision-image-protocol.html"><span class="doc">High precision images</span></a>。</p></li>
+<li><p><strong>大型图像</strong> 超过 GPU 纹理尺寸时会分块绘制，缩小时使用多级纹理，图像存储没有固定配额。参见 <a class="reference internal" href="image-tiling.html"><span class="doc">Large images and image storage</span></a>。</p></li>
+<li><p><strong>GPU 表面共享</strong> 在 macOS 上接受 IOSurface，在 Linux 上接受 DMA-BUF，并可在支持的平台上零拷贝导入。参见 <a class="reference internal" href="gpu-surface-protocol.html"><span class="doc">GPU 表面（零拷贝）</span></a>。</p></li>
+</ul>
 </section>
-<section id="color-beyond-ordinary-sdr">
-<h3>超越普通 SDR 的色彩<a class="headerlink" href="#color-beyond-ordinary-sdr" title="链接到此标题。">¶</a></h3>
-<p>Use wider color spaces, request brightness above SDR white on supported
-displays, and give text colors with sixteen bits per channel. Query the
-available headroom and control transparency at the cell level.</p>
-<p><a class="reference internal" href="hdr-protocol.html"><span class="doc">HDR</span></a> · <a class="reference internal" href="wide-gamut-protocol.html"><span class="doc">Wide gamut</span></a> ·
-<a class="reference internal" href="deep-color-protocol.html"><span class="doc">Deep colors</span></a> · <a class="reference internal" href="cell-alpha-protocol.html"><span class="doc">Cell alpha</span></a></p>
+<section id="color-and-displays">
+<h3>色彩与显示<a class="headerlink" href="#color-and-displays" title="链接到此标题。">¶</a></h3>
+<ul class="simple">
+<li><p><strong>HDR 与广色域</strong> 支持高于 SDR 白色的亮度、广色域文本与图形，以及每通道 16 位的文本色彩。可为每个字符单元单独设置背景透明度。参见 <a class="reference internal" href="hdr-protocol.html"><span class="doc">HDR 亮度协议</span></a>、<a class="reference internal" href="wide-gamut-protocol.html"><span class="doc">广色域颜色</span></a>、<a class="reference internal" href="deep-color-protocol.html"><span class="doc">Deep colors</span></a> 和 <a class="reference internal" href="cell-alpha-protocol.html"><span class="doc">字符单元背景透明度</span></a>。</p></li>
+<li><p><strong>电子纸与灰度</strong> 设置随窗口所在的显示器切换。Silkie 可减少电子纸上的更新和动画，并使用灰度输出。也可逐个窗格设置最低文本对比度。参见 <a class="reference internal" href="configuration.html"><span class="doc">Silkie 配置</span></a>。</p></li>
+<li><p><strong>显示器信息</strong> 可报告显示器尺寸、缩放倍率、刷新率、色彩模型、通道精度和 HDR 亮度余量。应用可以订阅这些信息的变化。参见 <a class="reference internal" href="display-protocol.html"><span class="doc">显示信息协议</span></a>。</p></li>
+<li><p><strong>macOS 空间显示</strong> 支持为字形和图像指定深度、红蓝立体显示，以及实验性的并排输出与 XREAL 跟踪。参见 <a class="reference internal" href="spatial-protocol.html"><span class="doc">Spatial display and depth</span></a>。</p></li>
+</ul>
 </section>
-<section id="display-and-presentation-feedback">
-<h3>显示信息与画面呈现反馈<a class="headerlink" href="#display-and-presentation-feedback" title="链接到此标题。">¶</a></h3>
-<p>了解显示设备、接收输入时序信息，并跟踪画面何时呈现。应用可以利用这些报告与终端协调绘制。</p>
-<p><a class="reference internal" href="display-protocol.html"><span class="doc">显示信息</span></a> · <a class="reference internal" href="latency-protocol.html"><span class="doc">延迟</span></a> · <a class="reference internal" href="frame-protocol.html"><span class="doc">画面呈现</span></a></p>
+<section id="application-integration">
+<h3>应用集成<a class="headerlink" href="#application-integration" title="链接到此标题。">¶</a></h3>
+<ul class="simple">
+<li><p><strong>输入延迟与画面反馈</strong> 让应用请求更低延迟的输入传送，并跟踪自己提交的画面何时呈现。参见 <a class="reference internal" href="latency-protocol.html"><span class="doc">低延迟协议</span></a> 和 <a class="reference internal" href="frame-protocol.html"><span class="doc">画面呈现协议</span></a>。</p></li>
+<li><p><strong>通知返回路径</strong> 让用户点击通知时可穿过多层终端复用器，回到原始窗格。Silkie 也支持更多 ConEmu OSC 9 子命令。参见 <a class="reference internal" href="notification-routing.html"><span class="doc">Desktop notification routing</span></a>。</p></li>
+<li><p><strong>程序状态</strong> 通过 OSC 7501 报告，可在原生标签页徽标和 macOS 程序坞图标上显示进度、完成、等待或失败。参见 <a class="reference external" href="https://github.com/adamdeprince/silkie/blob/silkie/docs/misc-protocol.rst#reporting-the-status-of-a-program">程序状态文档</a>。</p></li>
+<li><p><strong>SSH 代理传输</strong> 让 Odin Seat 或 Skiff 保持代理套接字路径稳定，并随接入的终端切换代理提供方。参见 <a class="reference internal" href="ssh-agent-protocol.html"><span class="doc">SSH agent transport</span></a>。</p></li>
+<li><p><strong>协议探测与输入限制</strong> 涵盖 OSC 777 扩展、支持的图像格式、通用重置与消息封装规则，以及可选的大小与渲染限制。参见 <a class="reference internal" href="capabilities-protocol.html"><span class="doc">扩展能力协议</span></a>、<a class="reference internal" href="extension-framing.html"><span class="doc">OSC 777 扩展封装</span></a> 和 <a class="reference internal" href="configuration.html"><span class="doc">Silkie 配置</span></a>。</p></li>
+</ul>
+</section>
+<section id="configuration-and-tools">
+<h3>配置与工具<a class="headerlink" href="#configuration-and-tools" title="链接到此标题。">¶</a></h3>
+<ul class="simple">
+<li><p><strong>输入与显示器检查</strong> 包括用于查看实时输入报告的 <a class="reference internal" href="show-pointer.html"><span class="doc">show_pointer 工具</span></a>，以及 <a class="reference internal" href="configuration.html"><span class="doc">配置文档</span></a> 中用于匹配显示器的标识符查询工具。</p></li>
+<li><p><strong>独立配置</strong> 使用 <code class="docutils literal notranslate"><span class="pre">silkie.conf</span></code> 和 Silkie 专用的环境变量，因此可以与 kitty 并行安装和运行。参见 <a class="reference internal" href="configuration.html"><span class="doc">Silkie 配置</span></a> 和 <a class="reference internal" href="environment.html"><span class="doc">Environment variables</span></a>。</p></li>
+</ul>
 </section>
 </section>
 <section id="games">
 <h2>游戏<a class="headerlink" href="#games" title="链接到此标题。">¶</a></h2>
 <p>体验政治讽刺与经济模拟游戏 <strong>Presidential</strong>，或在 <strong>Silkie Loophole</strong> 中扮演浣熊，踏上蒙彼利埃的万圣节讨糖冒险。<strong>Ground Stop</strong> 让全美国的飞机降落在蒙彼利埃最后一座仍在运行的机场。<strong>Silkie Sprint</strong> 带你穿越道路和河流；<strong>Silkie Scramble</strong> 则需要召集小鸡，智取花园里的捕食者。五款游戏均可在浏览器的 Linux 终端中运行，也支持原生 Silkie 和 kitty 终端。</p>
 <p><a class="reference internal" href="games.html"><span class="doc">试玩游戏、观看实机视频并了解安装方法</span></a>。</p>
+<p><strong>Gobble Protocol</strong> 是一款在同一个农场里展开的多人感恩节游戏。 <a class="reference external" href="https://gobble.goblinreactor.com/">在浏览器中游玩</a>，或 <a class="reference external" href="https://gobble.goblinreactor.com/terminal/">下载终端版</a>。</p>
 </section>
 <section id="install">
 <h2>安装<a class="headerlink" href="#install" title="链接到此标题。">¶</a></h2>

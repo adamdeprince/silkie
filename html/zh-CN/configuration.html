@@ -283,6 +283,8 @@
 <li class="toctree-l2"><a class="reference internal" href="pointer-image-protocol.html">图像指针扩展</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ink-protocol.html">终端侧墨迹</a></li>
 <li class="toctree-l2"><a class="reference internal" href="notification-routing.html">Desktop notification routing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="selection-protocol.html">Application selection protocol</a></li>
+<li class="toctree-l2"><a class="reference internal" href="application-actions-protocol.html">Application commands</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ssh-agent-protocol.html">SSH agent transport</a></li>
 <li class="toctree-l2"><a class="reference internal" href="accessibility.html">无障碍功能</a></li>
 <li class="toctree-l2"><a class="reference internal" href="vector-protocol.html">矢量图像</a></li>
@@ -385,6 +387,22 @@ shortcut unless you configure one.</p>
 <section id="function-keys-on-macos">
 <h2>macOS 功能键<a class="headerlink" href="#function-keys-on-macos" title="链接到此标题。">¶</a></h2>
 <p>使用传统按键报告时，单按 F11 会向终端程序发送 <code class="docutils literal notranslate"><span class="pre">ESC</span> <span class="pre">[</span> <span class="pre">23</span> <span class="pre">~</span></code>。使用 <code class="docutils literal notranslate"><span class="pre">kitten</span> <span class="pre">show-key</span></code> 查看接收到的事件。shell 提示符可能没有为此键绑定可见操作。如果 macOS 将 F11 保留给“显示桌面”，可在 <strong>系统设置 → 键盘 → 键盘快捷键 → 调度中心</strong> 中更改快捷键，或以 <code class="docutils literal notranslate"><span class="pre">--grab-keyboard</span></code> 启动 Silkie，请求在前台接收系统快捷键。macOS 可能要求授予辅助功能权限。如果键盘默认使用媒体键，请按 Fn-F11 输入功能键。</p>
+</section>
+<section id="magic-keyboard-with-numeric-keypad">
+<h2>带数字小键盘的妙控键盘<a class="headerlink" href="#magic-keyboard-with-numeric-keypad" title="链接到此标题。">¶</a></h2>
+<p>额外的功能键使用 <code class="docutils literal notranslate"><span class="pre">f13</span></code> 到 <code class="docutils literal notranslate"><span class="pre">f19</span></code>。macOS 可能将部分功能键保留给系统快捷键，例如调节显示器亮度。</p>
+<ul class="simple">
+<li><p>主键盘数字行使用 <code class="docutils literal notranslate"><span class="pre">0</span></code> 到 <code class="docutils literal notranslate"><span class="pre">9</span></code>，数字小键盘使用 <code class="docutils literal notranslate"><span class="pre">kp_0</span></code> 到 <code class="docutils literal notranslate"><span class="pre">kp_9</span></code>。</p></li>
+<li><p>数字小键盘的运算符和回车键使用 <code class="docutils literal notranslate"><span class="pre">kp_decimal</span></code>、<code class="docutils literal notranslate"><span class="pre">kp_divide</span></code>、<code class="docutils literal notranslate"><span class="pre">kp_multiply</span></code>、<code class="docutils literal notranslate"><span class="pre">kp_subtract</span></code>、<code class="docutils literal notranslate"><span class="pre">kp_add</span></code>、<code class="docutils literal notranslate"><span class="pre">kp_equal</span></code> 和 <code class="docutils literal notranslate"><span class="pre">kp_enter</span></code>。清除键使用 <code class="docutils literal notranslate"><span class="pre">kp_clear</span></code> 或 <code class="docutils literal notranslate"><span class="pre">num_lock</span></code>。</p></li>
+<li><p>回车键上方的 Delete 键使用 <code class="docutils literal notranslate"><span class="pre">backspace</span></code>，导航键区的向前删除键使用 <code class="docutils literal notranslate"><span class="pre">delete</span></code>。</p></li>
+</ul>
+<p>例如，可以用下面三个键打开不同方向的窗格或新的标签页:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="nb">map</span> <span class="n">f13</span> <span class="n">new_tab</span>
+<span class="nb">map</span> <span class="n">cmd</span><span class="o">+</span><span class="mi">1</span> <span class="n">split_pane_horizontally</span>
+<span class="nb">map</span> <span class="n">cmd</span><span class="o">+</span><span class="n">kp_1</span> <span class="n">split_pane_vertically</span>
+</pre></div>
+</div>
+<p>运行 <code class="docutils literal notranslate"><span class="pre">kitten</span> <span class="pre">show-key</span> <span class="pre">-m</span> <span class="pre">kitty</span></code> 可以查看终端应用程序收到的按键。请用当前在 Silkie 中没有绑定的键测试，因为已绑定的按键会优先触发相应操作。</p>
 </section>
 <section id="spatial-display">
 <h2>Spatial display<a class="headerlink" href="#spatial-display" title="链接到此标题。">¶</a></h2>
@@ -542,6 +560,8 @@ palette-change redraw loop.</p>
 <section id="find-in-terminal-output">
 <span id="find-in-terminal"></span><h2>查找终端输出<a class="headerlink" href="#find-in-terminal-output" title="链接到此标题。">¶</a></h2>
 <p>选择 <strong>Edit → Find → Find…</strong>，即可搜索当前窗格可见的文字和回滚历史。在 macOS 上也可按 <code class="docutils literal notranslate"><span class="pre">Cmd+F</span></code>。用 <strong>Find Next</strong> 或在搜索框中按 <code class="docutils literal notranslate"><span class="pre">Enter</span></code> 查找更早的输出，用 <strong>Find Previous</strong> 或 <code class="docutils literal notranslate"><span class="pre">Shift+Enter</span></code> 查找较新的输出。<strong>Use Selection for Find</strong> 查找选中的文字。匹配项可以跨越自动换行处。</p>
+<p>Terminal applications can subscribe to these commands to search their own
+content. See <a class="reference internal" href="application-actions-protocol.html"><span class="doc">Application commands</span></a>.</p>
 <p>用 <code class="docutils literal notranslate"><span class="pre">find_match_foreground</span></code> 和 <code class="docutils literal notranslate"><span class="pre">find_match_background</span></code> 设置普通匹配项的前景色和背景色，用 <code class="docutils literal notranslate"><span class="pre">find_current_foreground</span></code> 和 <code class="docutils literal notranslate"><span class="pre">find_current_background</span></code> 设置当前匹配项的颜色。</p>
 </section>
 <section id="compressed-scrollback">
@@ -884,6 +904,7 @@ more pass over the window for every frame.</p>
 <li><a class="reference internal" href="#configuration-paths">Configuration paths</a></li>
 <li><a class="reference internal" href="#quitting-on-macos">Quitting on macOS</a></li>
 <li><a class="reference internal" href="#function-keys-on-macos">macOS 功能键</a></li>
+<li><a class="reference internal" href="#magic-keyboard-with-numeric-keypad">带数字小键盘的妙控键盘</a></li>
 <li><a class="reference internal" href="#spatial-display">Spatial display</a></li>
 <li><a class="reference internal" href="#ssh-agent-forwarding">SSH agent forwarding</a></li>
 <li><a class="reference internal" href="#e-paper-and-color-switching">电子纸与配色切换</a></li>

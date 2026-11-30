@@ -150,19 +150,40 @@ free_closure_data(gpointer data, GClosure *closure) {
 // Menus {{{
 static PyObject *menu_model = NULL;
 
+#ifdef GDK_WINDOWING_X11
+typedef struct HostWindow HostWindow;
+static bool menu_application_action(HostWindow *hw, const char *name, bool perform);
+
 static void
 on_menu_activate(GtkMenuItem *item, gpointer data) {
     (void)item;
     host->run_action((const char *)data);
 }
 
-static GtkWidget *menu_from_items(PyObject *items);
+static void
+on_application_menu_activate(GtkMenuItem *item, gpointer data) {
+    menu_application_action(data, g_object_get_data(G_OBJECT(item), "application-action"), true);
+}
+
+static void
+on_menu_map(GtkWidget *menu, gpointer data) {
+    GList *children = gtk_container_get_children(GTK_CONTAINER(menu));
+    for (GList *node = children; node; node = node->next) {
+        GtkWidget *item = node->data;
+        const char *name = g_object_get_data(G_OBJECT(item), "application-action");
+        if (name) gtk_widget_set_sensitive(item, menu_application_action(data, name, false));
+    }
+    g_list_free(children);
+}
+
+static GtkWidget *menu_from_items(PyObject *items, HostWindow *hw);
 
 static GtkWidget *
-menu_item_from(PyObject *d) {
+menu_item_from(PyObject *d, HostWindow *hw) {
     if (bool_item(d, "separator")) return gtk_separator_menu_item_new();
     PyObject *sub = list_item(d, "items");
     const char *shortcut = str_item(d, "shortcut");
+    const char *name = str_item(d, "application_action");
     GtkWidget *item = gtk_menu_item_new();
     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 24);
     GtkWidget *label = gtk_label_new(str_item(d, "title"));
@@ -174,27 +195,33 @@ menu_item_from(PyObject *d) {
         gtk_box_pack_end(GTK_BOX(box), keys, FALSE, FALSE, 0);
     }
     gtk_container_add(GTK_CONTAINER(item), box);
-    if (sub) gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), menu_from_items(sub));
+    if (sub) gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), menu_from_items(sub, hw));
+    else if (*name) {
+        g_object_set_data_full(G_OBJECT(item), "application-action", g_strdup(name), g_free);
+        gtk_widget_set_sensitive(item, FALSE);
+        g_signal_connect(item, "activate", G_CALLBACK(on_application_menu_activate), hw);
+    }
     else g_signal_connect_data(item, "activate", G_CALLBACK(on_menu_activate), g_strdup(str_item(d, "action")), free_closure_data, 0);
     return item;
 }
 
 static GtkWidget *
-menu_from_items(PyObject *items) {
+menu_from_items(PyObject *items, HostWindow *hw) {
     GtkWidget *menu = gtk_menu_new();
-    for_each_in(items, d) gtk_menu_shell_append(GTK_MENU_SHELL(menu), menu_item_from(d));
+    for_each_in(items, d) gtk_menu_shell_append(GTK_MENU_SHELL(menu), menu_item_from(d, hw));
+    g_signal_connect(menu, "map", G_CALLBACK(on_menu_map), hw);
     return menu;
 }
 
 static void
-fill_menubar(GtkWidget *bar) {
+fill_menubar(GtkWidget *bar, HostWindow *hw) {
     GList *old = gtk_container_get_children(GTK_CONTAINER(bar));
     for (GList *x = old; x; x = x->next) gtk_widget_destroy(x->data);
     g_list_free(old);
     if (menu_model && PyList_Check(menu_model)) {
         for_each_in(menu_model, top) {
             GtkWidget *mi = gtk_menu_item_new_with_label(str_item(top, "title"));
-            gtk_menu_item_set_submenu(GTK_MENU_ITEM(mi), menu_from_items(list_item(top, "items")));
+            gtk_menu_item_set_submenu(GTK_MENU_ITEM(mi), menu_from_items(list_item(top, "items"), hw));
             gtk_menu_shell_append(GTK_MENU_SHELL(bar), mi);
         }
     }
@@ -203,9 +230,8 @@ fill_menubar(GtkWidget *bar) {
 // }}}
 
 // Native windows and their tabs {{{
-#ifdef GDK_WINDOWING_X11
 struct Page;
-typedef struct HostWindow {
+struct HostWindow {
     GtkWidget *window, *topbar, *menubar, *notebook;
     bool fullscreen, maximized;
     // The find bar, at the end of the menu bar so that showing it does not resize the terminal. It shows the find
@@ -216,7 +242,7 @@ typedef struct HostWindow {
     int wanted_width, wanted_height;
     bool initial_size_done;
     struct Page *shown_page; // Wayland: the page whose terminal is mapped
-} HostWindow;
+};
 
 // The program status badge of a tab, see update_native_tab_status() in kitty/native_ui.py. Kept with the
 // page as the widgets of its tab are made again whenever it moves to another window.
@@ -282,6 +308,13 @@ page_at(HostWindow *hw, gint n) {
 static Page *
 current_page(HostWindow *hw) {
     return page_at(hw, gtk_notebook_get_current_page(GTK_NOTEBOOK(hw->notebook)));
+}
+
+static bool
+menu_application_action(HostWindow *hw, const char *name, bool perform) {
+    if (!hw->notebook || hw->find_keyboard) return false;
+    Page *p = current_page(hw);
+    return p && host->application_action(os_window_of_page(p), name, perform);
 }
 
 static void
@@ -723,7 +756,7 @@ new_host_window(struct OSWindow *size_from) {
     GtkWidget *vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     hw->topbar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
     hw->menubar = gtk_menu_bar_new();
-    fill_menubar(hw->menubar);
+    fill_menubar(hw->menubar, hw);
     gtk_box_pack_start(GTK_BOX(hw->topbar), hw->menubar, TRUE, TRUE, 0);
     build_find_bar(hw);
     gtk_box_pack_end(GTK_BOX(hw->topbar), hw->find_revealer, FALSE, FALSE, 0);
@@ -1387,7 +1420,7 @@ static void
 update_all_menubars(void) {
     for (GList *x = host_windows; x; x = x->next) {
         HostWindow *hw = x->data;
-        fill_menubar(hw->menubar);
+        fill_menubar(hw->menubar, hw);
         update_chrome(hw);
         apply_initial_size(hw);
     }

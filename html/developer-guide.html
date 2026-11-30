@@ -284,6 +284,8 @@
 <li class="toctree-l2"><a class="reference internal" href="pointer-image-protocol.html">Image pointer extension</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ink-protocol.html">Terminal-side ink</a></li>
 <li class="toctree-l2"><a class="reference internal" href="notification-routing.html">Desktop notification routing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="selection-protocol.html">Application selection protocol</a></li>
+<li class="toctree-l2"><a class="reference internal" href="application-actions-protocol.html">Application commands</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ssh-agent-protocol.html">SSH agent transport</a></li>
 <li class="toctree-l2"><a class="reference internal" href="accessibility.html">Accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="vector-protocol.html">Vector images</a></li>
@@ -440,7 +442,8 @@ references, not Silkie-specific additions.</p>
 <section id="silkie-extension-map">
 <h2>Silkie extension map<a class="headerlink" href="#silkie-extension-map" title="Link to this heading">¶</a></h2>
 <p>Each link below opens a Silkie specification with wire formats, replies,
-and implementation details. The <a class="reference internal" href="reference.html"><span class="doc">Silkie extension reference</span></a> also lists them by category.</p>
+and implementation details. See the <a class="reference internal" href="index.html#features"><span class="std std-ref">feature list</span></a> for
+desktop features and tools, and the <a class="reference internal" href="reference.html"><span class="doc">Silkie extension reference</span></a> for the full manuals.</p>
 <div class="table-wrapper colwidths-given docutils container" id="id3">
 <table class="docutils align-default" id="id3">
 <caption><span class="caption-text">Silkie specifications and their prerequisites</span><a class="headerlink" href="#id3" title="Link to this table">¶</a></caption>
@@ -461,32 +464,47 @@ and implementation details. The <a class="reference internal" href="reference.ht
 <td><p>OSC and ST control-string framing</p></td>
 </tr>
 <tr class="row-odd"><td><p>Input</p></td>
-<td><p><a class="reference internal" href="tablet-protocol.html"><span class="doc">Tablet pointer protocol</span></a>; <a class="reference internal" href="scroll-protocol.html"><span class="doc">Scroll protocol</span></a>; <a class="reference internal" href="gesture-protocol.html"><span class="doc">Trackpad gesture protocol</span></a>;
-<a class="reference internal" href="haptic-protocol.html"><span class="doc">Haptic feedback protocol</span></a></p></td>
+<td><p><a class="reference internal" href="tablet-protocol.html"><span class="doc">Tablet pointer protocol</span></a>, <a class="reference internal" href="scroll-protocol.html"><span class="doc">Scroll protocol</span></a>, <a class="reference internal" href="gesture-protocol.html"><span class="doc">Trackpad gesture protocol</span></a>,
+<a class="reference internal" href="haptic-protocol.html"><span class="doc">Haptic feedback protocol</span></a>, <a class="reference internal" href="window-actions.html#keyboard-sharing"><span class="std std-ref">keyboard participant reports</span></a></p></td>
 <td><p>Shared framing and each protocol’s discovery rules</p></td>
 </tr>
 <tr class="row-even"><td><p>Vector rendering and ink</p></td>
-<td><p><a class="reference internal" href="vector-protocol.html"><span class="doc">Vector images</span></a>; <a class="reference internal" href="ink-protocol.html"><span class="doc">Terminal-side ink</span></a>; <a class="reference internal" href="gpu-surface-protocol.html"><span class="doc">GPU surfaces (zero-copy)</span></a></p></td>
+<td><p><a class="reference internal" href="vector-protocol.html"><span class="doc">Vector images</span></a>, <a class="reference internal" href="ink-protocol.html"><span class="doc">Terminal-side ink</span></a>, <a class="reference internal" href="gpu-surface-protocol.html"><span class="doc">GPU surfaces (zero-copy)</span></a></p></td>
 <td><p>kitty graphics; tablet input for ink</p></td>
 </tr>
-<tr class="row-odd"><td><p>Color and transparency</p></td>
+<tr class="row-odd"><td><p>Raster images</p></td>
+<td><p><a class="reference internal" href="packed-image-protocol.html"><span class="doc">Packed image formats</span></a>, <a class="reference internal" href="palette-image-protocol.html"><span class="doc">Palette images</span></a>,
+<a class="reference internal" href="precision-image-protocol.html"><span class="doc">High precision images</span></a>, <a class="reference internal" href="image-tiling.html"><span class="doc">Large images and image storage</span></a></p></td>
+<td><p>kitty graphics</p></td>
+</tr>
+<tr class="row-even"><td><p>Color and transparency</p></td>
 <td><p><a class="reference internal" href="hdr-protocol.html"><span class="doc">HDR brightness protocol</span></a>; <a class="reference internal" href="wide-gamut-protocol.html"><span class="doc">Wide gamut colors</span></a>; <a class="reference internal" href="deep-color-protocol.html"><span class="doc">Deep colors</span></a>;
 <a class="reference internal" href="cell-alpha-protocol.html"><span class="doc">Cell background alpha</span></a></p></td>
 <td><p>SGR, kitty graphics, display information</p></td>
 </tr>
-<tr class="row-even"><td><p>Font families and typography</p></td>
-<td><p><a class="reference internal" href="font-protocol.html"><span class="doc">Font selection protocol</span></a></p></td>
+<tr class="row-odd"><td><p>Fonts and writing directions</p></td>
+<td><p><a class="reference internal" href="font-protocol.html"><span class="doc">Font selection protocol</span></a>, <a class="reference internal" href="flow-protocol.html"><span class="doc">Writing direction and reading order</span></a></p></td>
 <td><p>SGR, kitty font configuration and text sizing</p></td>
+</tr>
+<tr class="row-even"><td><p>Accessibility and app controls</p></td>
+<td><p><a class="reference internal" href="accessibility.html"><span class="doc">Accessibility</span></a>, <a class="reference internal" href="selection-protocol.html"><span class="doc">Application selection protocol</span></a>,
+<a class="reference internal" href="application-actions-protocol.html"><span class="doc">Application commands</span></a></p></td>
+<td><p>Native screen readers, menu commands, and kitty clipboard</p></td>
 </tr>
 <tr class="row-odd"><td><p>Image cursors</p></td>
 <td><p><a class="reference internal" href="pointer-image-protocol.html"><span class="doc">Image pointer extension</span></a></p></td>
 <td><p>kitty pointer shapes and graphics</p></td>
 </tr>
 <tr class="row-even"><td><p>Display and timing</p></td>
-<td><p><a class="reference internal" href="display-protocol.html"><span class="doc">Display protocol</span></a>; <a class="reference internal" href="latency-protocol.html"><span class="doc">Low latency protocol</span></a>; <a class="reference internal" href="frame-protocol.html"><span class="doc">Frame presentation protocol</span></a></p></td>
+<td><p><a class="reference internal" href="display-protocol.html"><span class="doc">Display protocol</span></a>, <a class="reference internal" href="latency-protocol.html"><span class="doc">Low latency protocol</span></a>, <a class="reference internal" href="frame-protocol.html"><span class="doc">Frame presentation protocol</span></a>,
+<a class="reference internal" href="spatial-protocol.html"><span class="doc">Spatial display and depth</span></a></p></td>
 <td><p>Shared framing and the clock/units defined by each protocol</p></td>
 </tr>
-<tr class="row-odd"><td><p>Settings and tools</p></td>
+<tr class="row-odd"><td><p>Remote sessions</p></td>
+<td><p><a class="reference internal" href="notification-routing.html"><span class="doc">Desktop notification routing</span></a>, <a class="reference internal" href="ssh-agent-protocol.html"><span class="doc">SSH agent transport</span></a></p></td>
+<td><p>kitty desktop notifications and the SSH agent protocol</p></td>
+</tr>
+<tr class="row-even"><td><p>Settings and tools</p></td>
 <td><p><a class="reference internal" href="configuration.html"><span class="doc">Silkie configuration</span></a>; <a class="reference internal" href="show-pointer.html"><span class="doc">Show pointer</span></a>; <a class="reference internal" href="window-actions.html"><span class="doc">Window actions</span></a></p></td>
 <td><p>kitty configuration, key mappings, and kitten tools</p></td>
 </tr>

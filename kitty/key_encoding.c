@@ -118,6 +118,7 @@ serialize(const EncodingData *data, char *output, const char csi_trailer) {
 
 static uint32_t
 convert_kp_key_to_normal_key(uint32_t key_number) {
+    if (GLFW_FKEY_KP_0 <= key_number && key_number <= GLFW_FKEY_KP_9) return '0' + (key_number - GLFW_FKEY_KP_0);
 #define S(x) \
     case GLFW_FKEY_KP_##x: key_number = GLFW_FKEY_##x; break
 
@@ -134,8 +135,6 @@ convert_kp_key_to_normal_key(uint32_t key_number) {
         S(LEFT);
         S(RIGHT);
 #undef S
-        case GLFW_FKEY_KP_0:
-        case GLFW_FKEY_KP_9: key_number = '0' + (key_number - GLFW_FKEY_KP_0); break;
         case GLFW_FKEY_KP_DECIMAL: key_number = '.'; break;
         case GLFW_FKEY_KP_DIVIDE: key_number = '/'; break;
         case GLFW_FKEY_KP_MULTIPLY: key_number = '*'; break;

@@ -129,6 +129,10 @@ def menu_item(shortcuts: dict[str, 'SingleKey'], title: str, action: str, shortc
     return ans
 
 
+def application_menu_item(shortcuts: dict[str, 'SingleKey'], title: str, name: str) -> dict[str, Any]:
+    return {**menu_item(shortcuts, title, f'application_action {name}', when='window'), 'application_action': name}
+
+
 SEPARATOR: dict[str, Any] = {'separator': True}
 
 
@@ -201,10 +205,17 @@ def native_menu_model() -> list[dict[str, Any]]:
     if is_macos:
         return ans
     return [
+        {'title': 'File', 'items': [
+            application_menu_item(s, 'Open…', 'open'),
+            application_menu_item(s, 'Save', 'save'),
+            application_menu_item(s, 'Save As…', 'save-as'),
+            SEPARATOR,
+            application_menu_item(s, 'Print…', 'print'),
+        ]},
         {'title': 'Shell', 'items': [
             menu_item(s, 'New Tab', 'new_tab'),
             menu_item(s, 'New Window', 'new_os_window'),
-            menu_item(s, 'Split Pane', 'new_window'),
+            menu_item(s, 'Split Pane Horizontally', 'split_pane_horizontally', when='window'),
             menu_item(s, 'Split Pane Vertically', 'split_pane_vertically', when='window'),
             SEPARATOR,
             menu_item(s, 'Close Pane', 'close_window', when='window'),
@@ -220,6 +231,9 @@ def native_menu_model() -> list[dict[str, Any]]:
             menu_item(s, 'Quit', 'quit'),
         ]},
         {'title': 'Edit', 'items': [
+            application_menu_item(s, 'Undo', 'undo'),
+            application_menu_item(s, 'Redo', 'redo'),
+            SEPARATOR,
             menu_item(s, 'Copy', 'copy_to_clipboard', when='selection'),
             menu_item(s, 'Paste', 'paste_from_clipboard', when='window'),
             SEPARATOR,
@@ -228,6 +242,7 @@ def native_menu_model() -> list[dict[str, Any]]:
                 menu_item(s, 'Find Next', 'find_next', when='window'),
                 menu_item(s, 'Find Previous', 'find_previous', when='window'),
                 menu_item(s, 'Use Selection for Find', 'find_selection', when='window'),
+                application_menu_item(s, 'Find and Replace…', 'find-replace'),
                 SEPARATOR,
                 menu_item(s, 'Search Scrollback in Pager', 'search_scrollback', when='window'),
             ]},

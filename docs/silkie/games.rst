@@ -7,7 +7,7 @@ Games for Silkie and kitty
    ScreenCaptureKit helper in silkie-scramble/docs/tools/capture.swift.
    Both videos are silent H.264 MP4 window recordings, without added art.
 
-Play all five games in the website's Linux terminal, or run them in native
+Play these games in the website's Linux terminal, or run them in native
 Silkie and kitty terminals. Each browser link opens a terminal filling its
 own window and starts the game automatically. Use **Fullscreen** to hide
 the browser controls. Each game keeps its own files and saves in this
@@ -22,6 +22,20 @@ browser's local storage; reopening its link returns to the running window.
      <li><a href="browser-demo.html?game=silkie-sprint" target="silkie-silkie-sprint">Play Silkie Sprint full screen</a></li>
      <li><a href="browser-demo.html?game=silkie-scramble" target="silkie-silkie-scramble">Play Silkie Scramble full screen</a></li>
    </ul>
+
+Gobble Protocol
+----------------
+
+Join a shared Thanksgiving farm in Montpelier, Vermont. Survive as poultry
+or slip away with supplies as a raccoon. Browser and terminal players
+share the same farm.
+
+`Play in your browser <https://gobble.goblinreactor.com/>`_ or
+`download the terminal game <https://gobble.goblinreactor.com/terminal/>`_.
+You can also `play in Silkie's Linux shell <browser-demo.html?game=gobble-protocol>`_
+or type ``gobble-protocol`` at the homepage prompt.
+Silkie's Linux website installer also attempts to install the separate
+Gobble Protocol package. Run ``gobble-native`` from Silkie or kitty.
 
 Presidential
 --------------

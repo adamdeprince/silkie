@@ -131,6 +131,21 @@ install_iosevka_linux() {
     fc-cache -f "$fonts"
 }
 
+install_gobble_linux() {
+    local temporary=$1 arch=$2 checksum package
+    case "$arch" in
+        amd64) checksum=34e12a9a853d9141ff5401847a2f88be47e78699da628de999031d122259645b ;;
+        arm64) checksum=1a380208e7466996039cefed90875ea4203279df390155d01226ba17b892833e ;;
+        loongarch64) checksum=4d45b1b9beda84a361a4359576bb7d62656c5ac17d335977a8530373cf011cc0 ;;
+        *) die "No Gobble Protocol package is available for $arch." ;;
+    esac
+    package="$temporary/gobble-protocol_0.2.0_$arch.deb"
+    curl --proto '=https' --proto-redir '=https' -fsSL "https://gobble.goblinreactor.com/terminal/${package##*/}" -o "$package" || return 1
+    printf '%s  %s\n' "$checksum" "$package" | sha256sum -c - >/dev/null ||
+        { printf '%s\n' 'Gobble Protocol package checksum did not match.' >&2; return 1; }
+    as_root apt-get install -y --reinstall -- "$package"
+}
+
 install_linux() {
     [ -r /etc/os-release ] || die '/etc/os-release is required.'
     . /etc/os-release
@@ -185,6 +200,11 @@ install_linux() {
     install_iosevka_linux "$temporary"
     silkie --version
     silkie-kitten --version
+    if install_gobble_linux "$temporary" "$arch"; then
+        printf '%s\n' 'Run gobble-native in Silkie or kitty to play Gobble Protocol.'
+    else
+        printf '%s\n' 'Play Gobble Protocol at https://gobble.goblinreactor.com/ or see terminal downloads at https://gobble.goblinreactor.com/terminal/.' >&2
+    fi
 }
 
 main "$@"

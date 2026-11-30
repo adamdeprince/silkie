@@ -160,3 +160,76 @@ class TestWritingDirections(BaseTest):
         self.ae(s.flow, text_flow('left up'))
         s.reset()
         self.ae(s.line(0).reading_directions(), None)
+
+    def test_addressed_reading_links(self):
+        s = self.create_screen(cols=4, lines=2)
+        parse_bytes(s, '水B\r\nC D'.encode())
+        def link(x, y, mode, u, v, br=0):
+            parse_bytes(s, f'\x1b]777;flow;v=1:op=link:x={x}:y={y}:next={mode}:next_x={u}:next_y={v}:break={br}\x1b\\'.encode())
+
+        link(0, 0, 'absolute', 2, 1)
+        link(2, 1, 'relative', 0, -1, 1)
+        link(2, 0, 'relative', -2, 1)
+        self.assertIn('水D\nBC', pane_text(s)['text'])
+        link(0, 1, 'absolute', 1, 0)  # wide continuation returns to an emitted node
+        self.assertTrue(pane_text(s)['text'].endswith('BC'))
+        link(0, 0, 'absolute', -1, 1)  # malformed replacement is atomic
+        self.ae(s.line(0).reading_link(0), (2, 1, False))
+        s.cursor_position(1, 1)
+        s.draw('X')
+        self.assertIsNone(s.line(0).reading_link(0))
+
+    def test_addressed_links_in_scrollback(self):
+        s = self.create_screen(cols=6, lines=3, scrollback=500)
+        for _ in range(350):
+            parse_bytes(s, b'B A\x1b]777;flow;v=1:op=link:x=2:y=2:next=relative:next_x=-2:next_y=0\x1b\\\r\n')
+        s.scroll(SCROLL_LINE, True)
+        self.ae(s.visual_line(0).reading_link(2), (-2, 0, False))
+        self.assertIn('AB', pane_text(s)['text'])
+
+    def test_mixed_named_relative_and_absolute_successors(self):
+        axes = (('right', 'left'), ('down', 'up'))
+        for vertical in range(2):
+            for inline, line in product(axes[vertical], axes[1 - vertical]):
+                s = self.create_screen(cols=5, lines=5, cell_width=10, cell_height=10)
+                osc(s, 'flow', f'op=set:inline={inline}:line={line}')
+
+                def position(x, y):
+                    u, v = (y, x) if vertical else (x, y)
+                    return (4 - u if inline in ('left', 'up') else u,
+                            4 - v if line in ('left', 'up') else v)
+
+                def put(x, y, text):
+                    u, v = position(x, y)
+                    s.cursor_position(v + 1, u + 1)
+                    s.draw(text)
+
+                osc(s, 'flow', 'op=reading:next=left')
+                put(3, 2, 'A')
+                osc(s, 'flow', 'op=reading:next=auto')
+                put(2, 2, 'B')
+                u, v = position(2, 2)
+                osc(s, 'flow', f'op=link:x={u}:y={v}:next=relative:next_x=-1:next_y=0')
+                u, v = position(0, 0)
+                osc(s, 'flow', f'op=reading:next=absolute:next_x={u}:next_y={v}:break=1')
+                put(1, 2, 'C')
+                put(0, 0, 'D')
+                osc(s, 'flow', f'op=link:x={u}:y={v}:next=end')
+                self.assertIn('ABC\nD', pane_text(s)['text'], (inline, line))
+                state = osc(s, 'flow', 'op=query:id=9')
+                self.assertIn(f'next=absolute:next_x={u}:next_y={v}:break=1'.encode(), state)
+                # Reject a malformed replacement without disturbing an active coordinate target.
+                osc(s, 'flow', 'op=reading:next=relative:next_x=0')
+                self.ae(osc(s, 'flow', 'op=query:id=9'), state)
+
+    def test_relative_step_skips_own_wide_continuation(self):
+        s = self.create_screen(cols=6, lines=2)
+        osc(s, 'flow', 'op=set:inline=left:line=down')
+        for target in ('left', 'relative:next_x=-1:next_y=0'):
+            state = osc(s, 'flow', 'op=reading:next=' + target + ':break=1:id=1')
+            self.assertIn(b':next=left:break=1', state)
+            s.cursor_position(1, 1)
+            s.draw('水')
+            osc(s, 'flow', 'op=reading:next=end')
+            s.draw('B')
+            self.ae(pane_text(s)['text'], '水\nB')

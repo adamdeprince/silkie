@@ -341,17 +341,137 @@
         <article role="main" id="furo-main-content">
           <section id="window-actions">
 <h1>Window actions<a class="headerlink" href="#window-actions" title="Link to this heading">¶</a></h1>
-<section id="split-a-pane-vertically">
-<h2>Split a pane vertically<a class="headerlink" href="#split-a-pane-vertically" title="Link to this heading">¶</a></h2>
-<p>Choose <strong>Shell → Split Pane Vertically</strong> to open a new pane to the right of
-the active pane. Silkie switches the tab to the splits layout when needed,
-enabling that layout for the tab if necessary. Repeated splits divide the
-active pane without resetting the existing split arrangement.</p>
-<p>To bind the action in <code class="docutils literal notranslate"><span class="pre">silkie.conf</span></code>:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="nb">map</span> <span class="n">ctrl</span><span class="o">+</span><span class="n">shift</span><span class="o">+</span><span class="n">d</span> <span class="n">split_pane_vertically</span>
+<section id="split-a-pane">
+<span id="split-a-pane-vertically"></span><h2>Split a pane<a class="headerlink" href="#split-a-pane" title="Link to this heading">¶</a></h2>
+<p><strong>Shell → Split Pane Horizontally</strong> opens a pane below the active pane.
+<strong>Shell → Split Pane Vertically</strong> opens one to its right. You can mix
+directions in the same tab. Each split divides the active pane, so splitting
+the bottom pane vertically leaves the top pane spanning the tab.</p>
+<p>Silkie switches to the splits layout when needed and carries over the
+arrangement of the existing tiled panes. On macOS, <strong>Cmd-Return</strong> splits
+horizontally by default. You can bind either action in <code class="docutils literal notranslate"><span class="pre">silkie.conf</span></code>:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="nb">map</span> <span class="n">ctrl</span><span class="o">+</span><span class="n">alt</span><span class="o">+</span><span class="n">shift</span><span class="o">+</span><span class="n">d</span> <span class="n">split_pane_horizontally</span>
+<span class="nb">map</span> <span class="n">ctrl</span><span class="o">+</span><span class="n">shift</span><span class="o">+</span><span class="n">d</span> <span class="n">split_pane_vertically</span>
 </pre></div>
 </div>
 <p>For inherited layout behavior, see <a class="reference external" href="https://sw.kovidgoyal.net/kitty/layouts/">kitty’s layouts documentation</a>.</p>
+</section>
+<section id="upgrade-a-running-silkie-instance">
+<span id="live-upgrade"></span><h2>Upgrade a running Silkie instance<a class="headerlink" href="#upgrade-a-running-silkie-instance" title="Link to this heading">¶</a></h2>
+<p>Install a compatible Silkie build, then run this from a pane in the instance
+you want to upgrade, with remote control enabled:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">silkie</span> <span class="o">@</span> <span class="n">action</span> <span class="n">live_upgrade</span>
+</pre></div>
+</div>
+<p>Silkie loads the executable at its launcher’s current path. To use a different
+build, supply its executable path as part of the action:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">silkie</span> <span class="o">@</span> <span class="n">action</span> <span class="s1">'live_upgrade "/path/to/Silkie.app/Contents/MacOS/silkie"'</span>
+</pre></div>
+</div>
+<p>You can also bind the action in <code class="docutils literal notranslate"><span class="pre">silkie.conf</span></code> and use it with remote control
+disabled:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="nb">map</span> <span class="n">ctrl</span><span class="o">+</span><span class="n">shift</span><span class="o">+</span><span class="n">f12</span> <span class="n">live_upgrade</span>
+</pre></div>
+</div>
+<p>The process keeps its PID and PTY connections. Running shells, SSH sessions,
+and full-screen applications stay connected as Silkie recreates its desktop
+windows. Tabs, splits, both screen buffers, and scrollback are restored. The
+replacement build must support the same checkpoint format. Silkie keeps the
+current instance running if it cannot prepare the handoff or execute the new
+binary. Clear displayed terminal graphics and finish pending interactive
+operations before upgrading.</p>
+<p>For remote-control setup, see
+<a class="reference external" href="https://sw.kovidgoyal.net/kitty/remote-control/">kitty’s remote control manual</a>.</p>
+</section>
+<section id="pair-programming-on-macos">
+<span id="share-a-mac-with-multiple-keyboards"></span><span id="keyboard-sharing"></span><h2>Pair Programming on macOS<a class="headerlink" href="#pair-programming-on-macos" title="Link to this heading">¶</a></h2>
+<p>Pair Programming is off when Silkie starts. Choose <strong>Shell → Pair
+Programming</strong> to turn it on. The checkmark shows whether the mode is on.</p>
+<ol class="arabic simple">
+<li><p>Click the pane for the first person. Choose <strong>Shell → Assign Keyboard to
+Pane…</strong>, then press Space on their keyboard. Silkie consumes that key to
+make the assignment. macOS may ask you to grant <strong>Input Monitoring</strong> in
+<strong>System Settings → Privacy &amp; Security</strong>.</p></li>
+<li><p>Select the receiving pane for the second person and repeat the assignment
+with their keyboard. You can select the same pane or another visible pane,
+including one in another Silkie window.</p></li>
+<li><p>To change focus for an enrolled keyboard, click the destination pane and
+open <strong>Shell</strong>. Entries such as <strong>Keyboard 1 Focus</strong> show a checkmark
+for keyboards assigned to that pane. Check an entry to move its keyboard
+to the selected pane. Uncheck it to clear focus and keep the keyboard
+enrolled. You can check several keyboards for the same pane.</p></li>
+<li><p>Uncheck <strong>Shell → Pair Programming</strong> to clear all assignments and restore
+ordinary keyboard focus.</p></li>
+</ol>
+<p>Each enrolled keyboard keeps its pane assignment, modifiers, and repeat state.
+Clicking another pane with the shared pointer leaves those assignments in place.
+Keyboard capture begins when you use <strong>Assign Keyboard to Pane…</strong> or click a
+pane with a paired full-screen pointer.
+While assigning or using assigned keyboards, input to Silkie’s terminal panes
+comes from the enrolled keyboards. Typing pauses for hidden panes and while a
+native text field or another app has focus. Secure Keyboard Entry suspends
+capture. A keyboard with its focus cleared stays muted in terminal panes
+until you give it focus again or turn off Pair Programming. Closing a pane
+clears focus for its keyboards. Disconnecting a keyboard removes its menu
+entry.</p>
+<p>Runrist uses the first keyboard for its usual commands and prompts. Additional
+keyboards in that pane edit the visible document with their own carets and
+selections. Guests can type, delete, move with the arrow keys, and select with
+Shift and the arrow keys. Each person can use the full editor by opening a
+separate Runrist pane. Silkie uses the active macOS keyboard layout for shared
+typing. The shared input path supports layout dead keys, with input methods
+such as IMEs available through ordinary keyboard focus.</p>
+<p>Runrist is ready to receive participant input when you turn on Pair Programming
+in Silkie. The Shell menu controls the session for all panes.</p>
+<section id="input-trial-and-full-screen-pointers">
+<h3>Input Trial and full-screen pointers<a class="headerlink" href="#input-trial-and-full-screen-pointers" title="Link to this heading">¶</a></h3>
+<p>With Pair Programming on, open <strong>Shell → Input Trial…</strong> or press
+<strong>Control-Option-Shift-I</strong>. Press keys, move or click a mouse, or use a
+tablet pen. The panel shows the latest active device, highlights held keys
+on a keyboard diagram, and displays mouse motion, mouse buttons, and pen
+position and pressure.</p>
+<p>Use either device picker with any mouse. On any keyboard, use <strong>Left</strong> and
+<strong>Right</strong> to choose a keyboard and <strong>Up</strong> and <strong>Down</strong> to choose a mouse.
+Choose <strong>Pair</strong> or press <strong>Return</strong> to match them. If the keyboard already
+has a mouse, the two mice exchange assignments. Choose <strong>Unpair</strong> or press
+<strong>Delete</strong> to clear the selected mouse’s assignment. <strong>Escape</strong> closes the
+panel.</p>
+<p>Select a device and check <strong>Unused keyboard</strong> or <strong>Unused mouse</strong> to exclude
+it from matching. <strong>Option-K</strong> and <strong>Option-M</strong> toggle these checkboxes.
+Marking a device unused clears its match and, for a keyboard, its pane focus.
+Clear the checkbox to make the device available for a new match. Both devices
+still respond in Input Trial. The panel shows how many keyboards and mice
+still need a match and confirms when every device in use has one.</p>
+<p>Silkie uses the shared macOS pointer in windowed mode and while Input Trial
+is open. In full-screen Pair Programming, each relative HID mouse in use has
+its own pointer in the focused Silkie window. If no such mouse is in use,
+Silkie keeps the shared pointer. Clicking a pane with a paired pointer sets
+that keyboard’s focus to the pane. The terminal mouse protocol carries one
+stream of mouse events, so the mouse holding a button owns its drag while the
+other pointers can still move. Tablet pens use their existing tablet input path.</p>
+</section>
+<section id="keyboard-participant-reports">
+<h3>Keyboard participant reports<a class="headerlink" href="#keyboard-participant-reports" title="Link to this heading">¶</a></h3>
+<p>With the <code class="docutils literal notranslate"><span class="pre">keyboard-participants.1</span></code> capability, a terminal program can
+subscribe to tagged input for its pane. It can read or set that subscription using
+<code class="docutils literal notranslate"><span class="pre">OSC</span> <span class="pre">777;keyboard-participants;v=1:op=mode</span> <span class="pre">ST</span></code> with an optional
+<code class="docutils literal notranslate"><span class="pre">:mode=0</span></code> or <code class="docutils literal notranslate"><span class="pre">:mode=1</span></code>. The terminal replies with the subscription state.
+A query with <code class="docutils literal notranslate"><span class="pre">op=query:id=N</span></code> returns <code class="docutils literal notranslate"><span class="pre">op=cap:id=N:caps=1:mode=M</span></code>
+on macOS.</p>
+<p>Subscribing to reports registers the program to receive input from keyboards
+the user assigns through Pair Programming. It sends <code class="docutils literal notranslate"><span class="pre">op=reset</span></code> followed by
+<code class="docutils literal notranslate"><span class="pre">op=join:participant=N</span></code>
+for the keyboards already assigned to the pane. A participant keeps the same
+session-local ID when reassigned, with <code class="docutils literal notranslate"><span class="pre">op=leave</span></code> sent to the old pane and
+<code class="docutils literal notranslate"><span class="pre">op=join</span></code> to the new pane. These reports carry no hardware identifiers.
+An event uses <code class="docutils literal notranslate"><span class="pre">op=key:participant=N:data=BASE64</span></code>. The payload is one
+complete <a class="reference external" href="https://sw.kovidgoyal.net/kitty/keyboard-protocol/">kitty keyboard report</a>
+with event type, alternate keys, and associated text when available.</p>
+<p>Without reporting, each pane receives the ordinary terminal input it requested.
+The regular terminal focus reports continue to reflect window and pane focus.
+Use the participant reports to track the users assigned to a shared pane.
+See <a class="reference internal" href="extension-framing.html"><span class="doc">OSC 777 extension framing</span></a> for transport and reset rules.</p>
+</section>
 </section>
 <section id="kill-an-unresponsive-window">
 <h2>Kill an unresponsive window<a class="headerlink" href="#kill-an-unresponsive-window" title="Link to this heading">¶</a></h2>
@@ -414,7 +534,13 @@ and inherited actions, see <a class="reference external" href="https://sw.kovidg
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">Window actions</a><ul>
-<li><a class="reference internal" href="#split-a-pane-vertically">Split a pane vertically</a></li>
+<li><a class="reference internal" href="#split-a-pane">Split a pane</a></li>
+<li><a class="reference internal" href="#upgrade-a-running-silkie-instance">Upgrade a running Silkie instance</a></li>
+<li><a class="reference internal" href="#pair-programming-on-macos">Pair Programming on macOS</a><ul>
+<li><a class="reference internal" href="#input-trial-and-full-screen-pointers">Input Trial and full-screen pointers</a></li>
+<li><a class="reference internal" href="#keyboard-participant-reports">Keyboard participant reports</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#kill-an-unresponsive-window">Kill an unresponsive window</a></li>
 </ul>
 </li>

@@ -204,6 +204,7 @@ display_reconfigured(CGDirectDisplayID display UNUSED, CGDisplayChangeSummaryFla
 
 static NSDictionary<NSString *, NSNumber *> *global_shortcuts = nil;
 static void *symbolic_hotkey_token;
+static id pair_pointer_monitor;
 
 @interface GLFWHelper : NSObject
 @end
@@ -265,6 +266,17 @@ static void *symbolic_hotkey_token;
             }
         }
     }
+    _glfwCocoaUpdatePairPointers();
+}
+
+- (void)applicationWillResignActive:(NSNotification *)notification {
+    (void)notification;
+    _glfwCocoaSuspendPairPointers();
+}
+
+- (void)applicationDidResignActive:(NSNotification *)notification {
+    (void)notification;
+    _glfwCocoaSuspendKeyboardDevices();
 }
 
 static bool
@@ -864,8 +876,28 @@ _glfwPlatformInit(bool *supports_window_occlusion) {
         } last_keydown_shortcut_event;
         last_keydown_shortcut_event.virtual_key_code = 0xffff;
         last_keydown_shortcut_event.input_source_switch_modifiers = 0;
+        __block bool trial_shortcut_key_down = false, trial_escape_key_down = false;
 
         NSEvent * (^keydown_block)(NSEvent *) = ^NSEvent *(NSEvent *event) {
+          const NSEventModifierFlags trial_mods = NSEventModifierFlagControl | NSEventModifierFlagOption | NSEventModifierFlagShift;
+          const NSEventModifierFlags mods = event.modifierFlags & (trial_mods | NSEventModifierFlagCommand);
+          if (!event.isARepeat) {
+              if (event.keyCode == kVK_ANSI_I) trial_shortcut_key_down = false;
+              if (event.keyCode == kVK_Escape) trial_escape_key_down = false;
+          }
+          if (_glfw.ns.pairProgrammingEnabled && event.keyCode == kVK_ANSI_I &&
+              (mods == trial_mods || trial_shortcut_key_down)) {
+              trial_shortcut_key_down = true;
+              if (!event.isARepeat) glfwCocoaToggleInputTrial();
+              return nil;
+          }
+          if (event.keyCode == kVK_Escape && (trial_escape_key_down || (!mods && _glfwCocoaInputTrialHasFocus()))) {
+              trial_escape_key_down = true;
+              if (!event.isARepeat) glfwCocoaToggleInputTrial();
+              return nil;
+          }
+          if (_glfwCocoaInputTrialHasFocus()) return event;
+          if (_glfwCocoaCapturingKeyboardDevices()) return nil;
           debug_input("---------------- key down -------------------\n");
           debug_input("%s\n", [[event description] UTF8String]);
           if (!_glfw.ignoreOSKeyboardProcessing && !_glfw.keyboard_grabbed) {
@@ -907,6 +939,16 @@ _glfwPlatformInit(bool *supports_window_occlusion) {
         };
 
         NSEvent * (^keyup_block)(NSEvent *) = ^NSEvent *(NSEvent *event) {
+          if (event.keyCode == kVK_ANSI_I && trial_shortcut_key_down) {
+              trial_shortcut_key_down = false;
+              return nil;
+          }
+          if (event.keyCode == kVK_Escape && trial_escape_key_down) {
+              trial_escape_key_down = false;
+              return nil;
+          }
+          if (_glfwCocoaInputTrialHasFocus()) return event;
+          if (_glfwCocoaCapturingKeyboardDevices()) return nil;
           debug_input("----------------- key up --------------------\n");
           debug_input("%s\n", [[event description] UTF8String]);
           if (last_keydown_shortcut_event.virtual_key_code != 0xffff && last_keydown_shortcut_event.virtual_key_code == [event keyCode]) {
@@ -923,6 +965,8 @@ _glfwPlatformInit(bool *supports_window_occlusion) {
         };
 
         NSEvent * (^flags_changed_block)(NSEvent *) = ^NSEvent *(NSEvent *event) {
+          if (_glfwCocoaInputTrialHasFocus()) return event;
+          if (_glfwCocoaCapturingKeyboardDevices()) return nil;
           debug_input("-------------- flags changed -----------------\n");
           debug_input("%s\n", [[event description] UTF8String]);
           last_keydown_shortcut_event.virtual_key_code = 0xffff;
@@ -946,6 +990,12 @@ _glfwPlatformInit(bool *supports_window_occlusion) {
         _glfw.ns.keyUpMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyUp handler:keyup_block];
         _glfw.ns.keyDownMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown handler:keydown_block];
         _glfw.ns.flagsChangedMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskFlagsChanged handler:flags_changed_block];
+        pair_pointer_monitor = [NSEvent addLocalMonitorForEventsMatchingMask:
+            NSEventMaskMouseMoved | NSEventMaskLeftMouseDown | NSEventMaskLeftMouseUp | NSEventMaskLeftMouseDragged |
+            NSEventMaskRightMouseDown | NSEventMaskRightMouseUp | NSEventMaskRightMouseDragged |
+            NSEventMaskOtherMouseDown | NSEventMaskOtherMouseUp | NSEventMaskOtherMouseDragged |
+            NSEventMaskScrollWheel | NSEventMaskTabletPoint | NSEventMaskTabletProximity
+            handler:^NSEvent *(NSEvent *event) { return _glfwCocoaFilterPairPointerEvent(event); }];
 
         if (_glfw.hints.init.ns.chdir) changeToResourcesDirectory();
 
@@ -1024,6 +1074,7 @@ _glfwPlatformTerminate(void) {
         }
 
         _glfwClearDisplayLinks();
+        glfwCocoaStopKeyboardDevices();
         _glfwCocoaFreeKeyboardText();
 
         if (_glfw.ns.inputSource) {
@@ -1054,6 +1105,10 @@ _glfwPlatformTerminate(void) {
 
         if (_glfw.ns.keyUpMonitor) [NSEvent removeMonitor:_glfw.ns.keyUpMonitor];
         if (_glfw.ns.keyDownMonitor) [NSEvent removeMonitor:_glfw.ns.keyDownMonitor];
+        if (pair_pointer_monitor) {
+            [NSEvent removeMonitor:pair_pointer_monitor];
+            pair_pointer_monitor = nil;
+        }
         if (_glfw.ns.flagsChangedMonitor) [NSEvent removeMonitor:_glfw.ns.flagsChangedMonitor];
 
         if (_glfw.ns.appleSettings != nil) {

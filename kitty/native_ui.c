@@ -44,6 +44,11 @@ host_run_action(const char *action) {
     else PyErr_Print();
 }
 
+static bool
+host_application_action(struct OSWindow *w, const char *name, bool perform) {
+    return screen_application_action(screen_for_active_pane(w), name, perform);
+}
+
 static void
 host_refresh(struct OSWindow *w) {
     if (!w) return;
@@ -92,6 +97,7 @@ load_linux_backend(void) {
         .wayland_set_position = host_wayland_set_position,
         .wayland_set_mapped = host_wayland_set_mapped,
         .wayland_activate = host_wayland_activate,
+        .application_action = host_application_action,
     };
     const NativeUIBackend *ans = create(&host);
     // GTK has installed its own process wide X error handler, which would hide

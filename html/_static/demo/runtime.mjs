@@ -1,4 +1,5 @@
 import {createTranslator} from './i18n.mjs';
+import {gobbleBridge} from './gobble-bridge.mjs';
 
 // CheerpX owns process execution; the terminal owns protocol parsing and drawing.
 // Keep this boundary byte-oriented so graphics and split UTF-8 survive intact.
@@ -35,7 +36,7 @@ export async function readGuestManifest(url, fetcher = fetch, language = 'en') {
     return {...manifest, image: image.href};
 }
 
-export const DEMO_GAMES = Object.freeze(['presidential', 'silkie-loophole', 'ground-stop', 'silkie-sprint', 'silkie-scramble']);
+export const DEMO_GAMES = Object.freeze(['presidential', 'silkie-loophole', 'ground-stop', 'silkie-sprint', 'silkie-scramble', 'gobble-protocol']);
 
 function checkedGame(game) {
     if (game !== null && !DEMO_GAMES.includes(game)) throw new Error(`Choose a game: ${DEMO_GAMES.join(', ')}.`);
@@ -76,11 +77,12 @@ export function createGameLauncher({url, openWindow}) {
 }
 
 export class DemoSession {
-    constructor({CheerpX, manifest, terminal, game = null, language = 'en', onState = () => {}, onNetwork = () => {}, onLogin = () => {}}) {
+    constructor({CheerpX, manifest, terminal, game = null, language = 'en', gameLanguages = [language], onState = () => {}, onNetwork = () => {}, onLogin = () => {}}) {
         checkedGame(game);
         Object.assign(this, {CheerpX, manifest, terminal, game, onState, onNetwork, onLogin});
         this.t = createTranslator(language);
         this.language = language;
+        this.gameLanguage = gameLanguages.filter(tag => /^[a-z]+(?:-[a-z0-9]+)*$/i.test(tag)).join(':');
         this.running = false;
         this.input = null;
         this.guest = null;
@@ -111,6 +113,9 @@ export class DemoSession {
         const storage = await cx.IDBDevice.create(demoStorageName(manifest.sha256, this.game));
         const overlay = await cx.OverlayDevice.create(image, storage);
         const data = await cx.DataDevice.create();
+        if (manifest.games?.['gobble-protocol']) {
+            this.gobble = gobbleBridge(bytes => this.send(bytes));
+        }
         await data.writeFile('/browser-features.txt', featureReport(this.terminal.capabilities, this.language));
         this.onState('loading', this.t('Starting Linux…'));
         this.guest = await cx.Linux.create({
@@ -207,6 +212,7 @@ export class DemoSession {
                     'HOME=/home/demo', 'USER=demo', 'LOGNAME=demo',
                     'SHELL=/bin/bash', 'TERM=xterm-256color', 'LANG=C.UTF-8',
                     'PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin',
+                    `GOBBLE_LANGUAGE=${this.gameLanguage}`,
                     'SILKIE_SPRITE_CACHE=/usr/share/silkie/sprites',
                     ...(this.game ? [`SILKIE_DEMO_GAME=${this.game}`] : []),
                 ],
@@ -217,7 +223,7 @@ export class DemoSession {
         } catch (error) {
             this.onState(this.initializationFailed ? 'fatal' : 'error', error.message);
             throw error;
-        } finally { this.running = false; this.shellActive = false; }
+        } finally { this.gobble?.close(); this.running = false; this.shellActive = false; }
     }
 
     async connect() {

@@ -17,6 +17,7 @@ const GAME_TEXT = {
     'silkie-sprint': {title: 'Enter:', play: 'Level 1', paused: 'Paused'},
     'silkie-scramble': {title: 'Enter:', play: 'Level 1', paused: 'Paused'},
 };
+const OFFLINE_GAMES = Object.keys(GAME_TEXT);
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const options = {
@@ -260,7 +261,7 @@ try {
     await until(async () => /\r?\n__SILKIE_SMOKE_READY__\r?\n/.test(await output()), 'shell test setup');
 
     await test('basic Linux commands', async () => {
-        const text = await command("printf 'GUEST_OS:'; uname -m; id -u; command -v ssh silkie-sprint silkie-scramble presidential silkie-loophole ground-stop; ssh -V; printf 'FILE_TEST' > smoke.txt; cat smoke.txt; rm smoke.txt");
+        const text = await command(`printf 'GUEST_OS:'; uname -m; id -u; command -v ssh ${DEMO_GAMES.join(' ')}; ssh -V; printf 'FILE_TEST' > smoke.txt; cat smoke.txt; rm smoke.txt`);
         assert.match(text, /GUEST_OS:i[3-6]86/);
         assert.match(text, /1000/);
         assert.match(text, /FILE_TEST/);
@@ -419,7 +420,7 @@ try {
     }
     if (options.mode === 'titles') {
         const homepageSession = cdp.sessionId;
-        for (const game of DEMO_GAMES) await test(`${game} published title`, async () => {
+        for (const game of OFFLINE_GAMES) await test(`${game} published title`, async () => {
             const target = new URL('browser-demo.html', url);
             target.searchParams.set('game', game);
             const {targetId: gameTarget} = await cdp.send('Target.createTarget', {url:target.href});
@@ -505,7 +506,7 @@ try {
     const popups=[];
     try {
         // Check the new arcade game's rendering before the simulation's setup.
-        for (const game of ['silkie-loophole', ...DEMO_GAMES.filter(name => name !== 'silkie-loophole')]) {
+        for (const game of ['silkie-loophole', ...OFFLINE_GAMES.filter(name => name !== 'silkie-loophole')]) {
             console.log('Starting Linux game window', game);
             cdp.sessionId=mainSession;
             await cdp.send('Target.activateTarget',{targetId});

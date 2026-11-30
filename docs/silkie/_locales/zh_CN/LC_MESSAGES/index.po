@@ -98,7 +98,8 @@ msgid ""
 "  <a href=\"browser-demo.html?game=silkie-sprint\" data-demo-game=\"silkie-sprint\" target"
 "=\"silkie-silkie-sprint\">Silkie Sprint</a> ·\n"
 "  <a href=\"browser-demo.html?game=silkie-scramble\" data-demo-game=\"silkie-scramble\" target"
-"=\"silkie-silkie-scramble\">Silkie Scramble</a>.\n"
+"=\"silkie-silkie-scramble\">Silkie Scramble</a> ·\n"
+"  <a href=\"browser-demo.html?game=gobble-protocol\" data-demo-game=\"gobble-protocol\" target=\"silkie-gobble-protocol\">Gobble Protocol</a>.\n"
 "  Use <strong>Fullscreen</strong> to fill the display.\n"
 "  <a href=\"browser-ssh.html\">SSH setup</a> ·\n"
 "  <a href=\"https://cheerpx.io/\">Powered by CheerpX</a></p>\n"
@@ -128,13 +129,30 @@ msgstr ""
 "  <a href=\"browser-demo.html?game=silkie-sprint\" data-demo-game=\"silkie-sprint\" target"
 "=\"silkie-silkie-sprint\">Silkie Sprint</a> ·\n"
 "  <a href=\"browser-demo.html?game=silkie-scramble\" data-demo-game=\"silkie-scramble\" target"
-"=\"silkie-silkie-scramble\">Silkie Scramble</a>.\n"
+"=\"silkie-silkie-scramble\">Silkie Scramble</a> ·\n"
+"  <a href=\"browser-demo.html?game=gobble-protocol\" data-demo-game=\"gobble-protocol\" target=\"silkie-gobble-protocol\">Gobble Protocol</a>.\n"
 "  使用<strong>全屏</strong>占满显示器。\n"
 "  <a href=\"browser-ssh.html\">SSH 设置</a> ·\n"
 "  <a href=\"https://cheerpx.io/\">由 CheerpX 提供支持</a></p>\n"
 "</div>\n"
 "<noscript><p>请启用 JavaScript 以运行 WebAssembly 终端。</p></noscript>\n"
 "<script type=\"module\" src=\"../_static/demo/app.mjs\"></script>"
+
+#: docs/silkie/index.rst:44
+msgid "<h2 id=\"recent-changes\">Recent changes</h2>"
+msgstr "<h2 id=\"recent-changes\">近期更新</h2>"
+
+#: docs/silkie/index.rst:48
+msgid ":doc:`Vertical writing <flow-protocol>` — Change a pane’s writing direction and keep text upright."
+msgstr ":doc:`竖排文字 <flow-protocol>`：改变窗格的书写方向，同时保持文字直立。"
+
+#: docs/silkie/index.rst:49
+msgid "`Screen reader order <flow-protocol.html#reading-order>`_ — Guide VoiceOver and Orca character by character."
+msgstr "`屏幕阅读器朗读顺序 <flow-protocol.html#reading-order>`_：逐字指定 VoiceOver 和 Orca 的朗读顺序。"
+
+#: docs/silkie/index.rst:50
+msgid "`Terminal speech <accessibility.html#speech-over-the-terminal>`_ — Queue speech with voice settings for each utterance."
+msgstr "`终端语音 <accessibility.html#speech-over-the-terminal>`_：将语音加入队列，并为每段语音单独设置发音选项。"
 
 #: docs/silkie/index.rst
 msgid "Specifications and documentation"
@@ -421,3 +439,162 @@ msgstr "查找终端输出"
 #: ../../../Users/adam/dev/silkie/docs/silkie/index.rst:128
 msgid "Search the active pane and its compressed scrollback with **Edit → Find**. Silkie highlights matches as you type. See :ref:`find-in-terminal` for shortcuts and settings."
 msgstr "用 **Edit → Find** 搜索当前窗格及其压缩回滚历史。Silkie 会在输入时突出显示匹配项。快捷键和设置见 :ref:`find-in-terminal`。"
+
+msgid "**Gobble Protocol** is a multiplayer Thanksgiving game on one shared farm. `Play in your browser <https://gobble.goblinreactor.com/>`_ or `get the terminal game <https://gobble.goblinreactor.com/terminal/>`_."
+msgstr "**Gobble Protocol** 是一款在同一个农场里展开的多人感恩节游戏。 `在浏览器中游玩 <https://gobble.goblinreactor.com/>`_，或 `下载终端版 <https://gobble.goblinreactor.com/terminal/>`_。"
+
+#: docs/silkie/index.rst:84
+msgid "Silkie extends kitty with the desktop features, tools, and terminal protocols below. Applications can :doc:`query extension support <capabilities-protocol>` at runtime. Support can depend on the operating system, compositor, display, and input device. See the `kitty manual <https://sw.kovidgoyal.net/kitty/>`__ for inherited behavior."
+msgstr "Silkie 在 kitty 基础上增添了下列桌面功能、工具和终端协议。应用可以在运行时 :doc:`查询扩展支持情况 <capabilities-protocol>`。实际支持情况取决于操作系统、窗口合成器、显示器和输入设备。继承自 kitty 的行为见 `kitty 手册 <https://sw.kovidgoyal.net/kitty/>`__。"
+
+#: docs/silkie/index.rst:91
+msgid "Windows, tabs, and scrollback"
+msgstr "窗口、标签页与回滚历史"
+
+#: docs/silkie/index.rst:93
+msgid "**Live upgrades** replace Silkie in place while keeping shells, SSH sessions, pane layouts, and scrollback. See :ref:`live-upgrade`."
+msgstr "**在线升级** 可原地替换 Silkie，同时保留 shell、SSH 会话、窗格布局和回滚历史。参见 :ref:`在线升级 <live-upgrade>`。"
+
+#: docs/silkie/index.rst:95
+msgid "**Native tabs, menus, and Settings** use AppKit on macOS and GTK on Linux. Open named profiles with their own appearance, shell, directory, and environment, and adjust scrollback and contrast from tab settings. See `native windows and profiles <https://github.com/adamdeprince/silkie/blob/silkie/docs/native-ui.rst>`_."
+msgstr "**原生标签页、菜单和设置** 在 macOS 上使用 AppKit，在 Linux 上使用 GTK。可打开各自设有外观、shell、工作目录和环境变量的命名配置档，并在标签页设置中调整回滚历史和对比度。参见 `原生窗口与配置档 <https://github.com/adamdeprince/silkie/blob/silkie/docs/native-ui.rst>`_。"
+
+#: docs/silkie/index.rst:100
+msgid "**Pane actions** split the focused pane below or to the right while preserving its neighbors. Silkie also provides a command to kill an unresponsive pane and its foreground process group. See :doc:`window-actions`."
+msgstr "**窗格操作** 在当前窗格下方或右侧拆分，并保留周围布局。Silkie 还可终止无响应的窗格及其前台进程组。参见 :doc:`window-actions`。"
+
+#: docs/silkie/index.rst:103
+msgid "**Search and scrollback** include native incremental Find with Unicode and regular-expression matching, plus unlimited scrollback by default with background zstd compression. See :ref:`find-in-terminal` and :opt:`scrollback_compression`."
+msgstr "**查找与回滚历史** 提供原生即时查找，支持 Unicode 和正则表达式。回滚历史默认不限行数，并在后台用 zstd 压缩。参见 :ref:`查找终端输出 <find-in-terminal>` 和 :opt:`scrollback_compression`。"
+
+#: docs/silkie/index.rst:109
+msgid "Input and collaboration"
+msgstr "输入与协作"
+
+#: docs/silkie/index.rst:111
+msgid "**Pair Programming on macOS** assigns physical keyboards to panes and lets applications identify participants. Input Trial identifies and pairs devices, and paired mice can focus panes with independent full-screen pointers. See :ref:`share-a-mac-with-multiple-keyboards`."
+msgstr "**macOS 结对编程** 可将实体键盘分配给不同窗格，并让应用识别各参与者。使用 Input Trial 识别与配对设备。全屏时，已配对的鼠标可通过独立指针为窗格设置焦点。参见 :ref:`共享一台 Mac <share-a-mac-with-multiple-keyboards>`。"
+
+#: docs/silkie/index.rst:115
+msgid "**Tablet and touch input** reports available pressure, tilt, simultaneous contacts, and tablet controls. Applications can also use timestamped :doc:`scroll deltas <scroll-protocol>`, :doc:`gesture reports <gesture-protocol>`, and :doc:`haptic feedback <haptic-protocol>`. See :doc:`tablet-protocol`."
+msgstr "**数位板与触摸输入** 可报告设备提供的压力、倾斜度、多个同时接触点及数位板控件。应用还可以使用带时间戳的 :doc:`滚动增量 <scroll-protocol>`、:doc:`手势报告 <gesture-protocol>` 和 :doc:`触觉反馈 <haptic-protocol>`。参见 :doc:`tablet-protocol`。"
+
+#: docs/silkie/index.rst:119
+msgid "**Image pointers** let applications use a graphics image as a custom pointer with a chosen hotspot. See :doc:`pointer-image-protocol`."
+msgstr "**图像指针** 允许应用用图形协议中的图像作为自定义指针，并指定其热点。参见 :doc:`pointer-image-protocol`。"
+
+#: docs/silkie/index.rst:121
+msgid "**Mac keyboard mappings** distinguish number-row keys from keypad keys, including keypad Clear, and can request delivery of reserved shortcuts with ``--grab-keyboard``. See :doc:`configuration`."
+msgstr "**Mac 键盘映射** 区分数字行和数字小键盘，包括小键盘的 Clear 键。可用 ``--grab-keyboard`` 请求接收系统保留的快捷键。参见 :doc:`configuration`。"
+
+#: docs/silkie/index.rst:126
+msgid "Text and typography"
+msgstr "文本与排版"
+
+#: docs/silkie/index.rst:128
+msgid "**Font roles** let applications select a family, weight, italic style, and slant in terminal text. Silkie defaults to Iosevka Extended and supports regional CJK font choices while preserving the grid. See :doc:`font-protocol`."
+msgstr "**字体角色** 让应用为终端文本选择字体族、字重、斜体和倾斜度。Silkie 默认使用 Iosevka Extended，并支持按地区选择中日韩字体，同时保持终端网格。参见 :doc:`font-protocol`。"
+
+#: docs/silkie/index.rst:131
+msgid "**Writing directions** let applications choose separate inline and line axes, including upright vertical writing. Cursor movement, wrapping, selection, images, and pointer coordinates follow the logical grid. See :doc:`flow-protocol`."
+msgstr "**书写方向** 让应用分别选择行内方向和换行方向，也支持字形保持直立的竖排。光标移动、换行、选区、图像和指针坐标都遵循逻辑网格。参见 :doc:`flow-protocol`。"
+
+#: docs/silkie/index.rst:137
+msgid "Accessibility and application controls"
+msgstr "无障碍与应用操作"
+
+#: docs/silkie/index.rst:139
+msgid "**Pane magnification** lets you pan and zoom without changing the terminal grid. Text and vector graphics are redrawn at the chosen scale. See :doc:`accessibility`."
+msgstr "**窗格放大** 可平移和缩放视图，同时保持终端网格尺寸。文本与矢量图形会按所选倍率重绘。参见 :doc:`accessibility`。"
+
+#: docs/silkie/index.rst:141
+msgid "**Screen reader navigation** exposes panes to VoiceOver and Orca. An application can label text and images, link text cells and graphic glyphs into a reading order, or expose separate editor views with their own focus, caret, selection, and glyph geometry. Users can also review image descriptions from the keyboard. See :doc:`accessibility` and :doc:`flow-protocol`."
+msgstr "**屏幕阅读器导航** 将窗格内容提供给 VoiceOver 和 Orca。应用可为文本和图像添加标签，将字符单元与图形内的字形连成阅读顺序，或提供各自具有焦点、插入点、选区和字形位置的编辑器视图。也可以用键盘查阅图像描述。参见 :doc:`accessibility` 和 :doc:`flow-protocol`。"
+
+#: docs/silkie/index.rst:146
+msgid "**Announcements and speech** let applications send screen reader announcements or queue synthesized speech with voice, language, rate, and pitch settings. See :doc:`accessibility`."
+msgstr "**播报与语音** 允许应用向屏幕阅读器发送播报，或将合成语音加入队列，并指定声音、语言、语速和音高。参见 :doc:`accessibility`。"
+
+#: docs/silkie/index.rst:149
+msgid "**Native Copy, Cut, and Select All** work with selections managed by the application, including text drawn as graphics. Applications can also handle native Find, Find and Replace, Undo, Redo, Open, Save, and Print. See :doc:`selection-protocol` and :doc:`application-actions-protocol`."
+msgstr "**原生复制、剪切和全选** 可使用应用管理的选区，包括以图形绘制的文本。应用也可以处理原生查找、查找与替换、撤销、重做、打开、保存和打印。参见 :doc:`selection-protocol` 和 :doc:`application-actions-protocol`。"
+
+#: docs/silkie/index.rst:155
+msgid "Graphics and ink"
+msgstr "图形与墨迹"
+
+#: docs/silkie/index.rst:157
+msgid "**Retained vector graphics** support paths, gradients, styled text, text measurement, nested clips, and incremental scene edits. Silkie renders retained scenes and static SVG at the displayed size. See :doc:`vector-protocol` and :ref:`SVG transmission <svg_graphics>`."
+msgstr "**保留式矢量图形** 支持路径、渐变、带样式的文本、文本测量、嵌套裁剪和场景的增量编辑。Silkie 按显示尺寸渲染保留的场景与静态 SVG。参见 :doc:`vector-protocol` 和 :ref:`SVG 传输 <svg_graphics>`。"
+
+#: docs/silkie/index.rst:161
+msgid "**Terminal-side ink** draws pressure-sensitive strokes as input arrives. Programs can accept the strokes into a retained scene. See :doc:`ink-protocol`."
+msgstr "**终端侧墨迹** 随输入绘制具有压感的笔迹，应用可将笔迹纳入保留的场景。参见 :doc:`ink-protocol`。"
+
+#: docs/silkie/index.rst:163
+msgid "**Raster image formats** include packed grayscale and RGB565, replaceable RGBA palettes, and high-precision gray and color with sRGB, linear, PQ, or HLG transfer functions. See :doc:`packed-image-protocol`, :doc:`palette-image-protocol`, and :doc:`precision-image-protocol`."
+msgstr "**栅格图像格式** 包括紧凑灰度、RGB565、可替换的 RGBA 调色板，以及支持 sRGB、线性、PQ 或 HLG 传递函数的高精度灰度和彩色格式。参见 :doc:`packed-image-protocol`、:doc:`palette-image-protocol` 和 :doc:`precision-image-protocol`。"
+
+#: docs/silkie/index.rst:167
+msgid "**Large images** use tiles beyond the GPU texture size, mipmaps when scaled down, and no fixed image storage quota. See :doc:`image-tiling`."
+msgstr "**大型图像** 超过 GPU 纹理尺寸时会分块绘制，缩小时使用多级纹理，图像存储没有固定配额。参见 :doc:`image-tiling`。"
+
+#: docs/silkie/index.rst:169
+msgid "**GPU surface sharing** accepts IOSurface on macOS and DMA-BUF on Linux, with zero-copy import where supported. See :doc:`gpu-surface-protocol`."
+msgstr "**GPU 表面共享** 在 macOS 上接受 IOSurface，在 Linux 上接受 DMA-BUF，并可在支持的平台上零拷贝导入。参见 :doc:`gpu-surface-protocol`。"
+
+#: docs/silkie/index.rst:173
+msgid "Color and displays"
+msgstr "色彩与显示"
+
+#: docs/silkie/index.rst:175
+msgid "**HDR and wide gamut** support brightness above SDR white, wide-gamut text and graphics, and 16-bit-per-channel text colors. Background alpha can vary by cell. See :doc:`hdr-protocol`, :doc:`wide-gamut-protocol`, :doc:`deep-color-protocol`, and :doc:`cell-alpha-protocol`."
+msgstr "**HDR 与广色域** 支持高于 SDR 白色的亮度、广色域文本与图形，以及每通道 16 位的文本色彩。可为每个字符单元单独设置背景透明度。参见 :doc:`hdr-protocol`、:doc:`wide-gamut-protocol`、:doc:`deep-color-protocol` 和 :doc:`cell-alpha-protocol`。"
+
+#: docs/silkie/index.rst:179
+msgid "**E-paper and grayscale** settings follow the display a window is on. Silkie can reduce updates and animation on e-paper and use grayscale output. Minimum text contrast can also be set per pane. See :doc:`configuration`."
+msgstr "**电子纸与灰度** 设置随窗口所在的显示器切换。Silkie 可减少电子纸上的更新和动画，并使用灰度输出。也可逐个窗格设置最低文本对比度。参见 :doc:`configuration`。"
+
+#: docs/silkie/index.rst:182
+msgid "**Monitor information** reports display size, scale, refresh, color model, channel precision, and HDR headroom as available. Programs can subscribe to changes. See :doc:`display-protocol`."
+msgstr "**显示器信息** 可报告显示器尺寸、缩放倍率、刷新率、色彩模型、通道精度和 HDR 亮度余量。应用可以订阅这些信息的变化。参见 :doc:`display-protocol`。"
+
+#: docs/silkie/index.rst:185
+msgid "**Spatial display on macOS** adds per-glyph and image depth, red/blue stereo, and experimental side-by-side output and XREAL tracking. See :doc:`spatial-protocol`."
+msgstr "**macOS 空间显示** 支持为字形和图像指定深度、红蓝立体显示，以及实验性的并排输出与 XREAL 跟踪。参见 :doc:`spatial-protocol`。"
+
+#: docs/silkie/index.rst:190
+msgid "Application integration"
+msgstr "应用集成"
+
+#: docs/silkie/index.rst:192
+msgid "**Input latency and frame feedback** let applications request lower-latency input delivery and track presentation of their own frames. See :doc:`latency-protocol` and :doc:`frame-protocol`."
+msgstr "**输入延迟与画面反馈** 让应用请求更低延迟的输入传送，并跟踪自己提交的画面何时呈现。参见 :doc:`latency-protocol` 和 :doc:`frame-protocol`。"
+
+#: docs/silkie/index.rst:195
+msgid "**Notification return paths** let a click restore the originating pane through nested multiplexers. Silkie also handles additional ConEmu OSC 9 subcommands. See :doc:`notification-routing`."
+msgstr "**通知返回路径** 让用户点击通知时可穿过多层终端复用器，回到原始窗格。Silkie 也支持更多 ConEmu OSC 9 子命令。参见 :doc:`notification-routing`。"
+
+#: docs/silkie/index.rst:198
+msgid "**Program status** reports from OSC 7501 can show progress, completion, a blocked task, or failure in native tab badges and on the macOS Dock icon. See the `program status documentation <https://github.com/adamdeprince/silkie/blob/silkie/docs/misc-protocol.rst#reporting-the-status-of-a-program>`_."
+msgstr "**程序状态** 通过 OSC 7501 报告，可在原生标签页徽标和 macOS 程序坞图标上显示进度、完成、等待或失败。参见 `程序状态文档 <https://github.com/adamdeprince/silkie/blob/silkie/docs/misc-protocol.rst#reporting-the-status-of-a-program>`_。"
+
+#: docs/silkie/index.rst:202
+msgid "**SSH agent transport** lets Odin Seat or Skiff keep a stable agent socket while the provider follows the attached terminal. See :doc:`ssh-agent-protocol`."
+msgstr "**SSH 代理传输** 让 Odin Seat 或 Skiff 保持代理套接字路径稳定，并随接入的终端切换代理提供方。参见 :doc:`ssh-agent-protocol`。"
+
+#: docs/silkie/index.rst:204
+msgid "**Protocol discovery and input limits** cover the OSC 777 extensions, supported graphics formats, common reset and framing rules, and optional size or rendering limits. See :doc:`capabilities-protocol`, :doc:`extension-framing`, and :doc:`configuration`."
+msgstr "**协议探测与输入限制** 涵盖 OSC 777 扩展、支持的图像格式、通用重置与消息封装规则，以及可选的大小与渲染限制。参见 :doc:`capabilities-protocol`、:doc:`extension-framing` 和 :doc:`configuration`。"
+
+#: docs/silkie/index.rst:210
+msgid "Configuration and tools"
+msgstr "配置与工具"
+
+#: docs/silkie/index.rst:212
+msgid "**Input and monitor inspection** includes the :doc:`show_pointer kitten <show-pointer>` for live input reports and a monitor identifier tool for matching displays in :doc:`configuration`."
+msgstr "**输入与显示器检查** 包括用于查看实时输入报告的 :doc:`show_pointer 工具 <show-pointer>`，以及 :doc:`配置文档 <configuration>` 中用于匹配显示器的标识符查询工具。"
+
+#: docs/silkie/index.rst:215
+msgid "**Separate configuration** uses ``silkie.conf`` and Silkie-specific environment variables, so Silkie can run alongside kitty. See :doc:`configuration` and :doc:`environment`."
+msgstr "**独立配置** 使用 ``silkie.conf`` 和 Silkie 专用的环境变量，因此可以与 kitty 并行安装和运行。参见 :doc:`configuration` 和 :doc:`environment`。"

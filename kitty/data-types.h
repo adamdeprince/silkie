@@ -472,6 +472,9 @@ void set_mouse_cursor(MouseShape);
 void enter_event(int modifiers, bool cursor_moved);
 void leave_event(int modifiers);
 void mouse_event(const int, int, int);
+#ifdef __APPLE__
+id_type pane_at_mouse_position(void);
+#endif
 void focus_in_event(void);
 void scroll_event(const GLFWScrollEvent *ev);
 bool gesture_event(const GLFWGestureEvent *ev);

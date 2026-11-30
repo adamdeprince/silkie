@@ -34,6 +34,7 @@ GAMES = {
     'presidential': (),  # Charts and maps already use inline graphics.
     'silkie-loophole': ('--no-tempfile',),
     'ground-stop': ('--no-tempfile',),
+    'gobble-protocol': ('--silkie-browser', '--graphics', 'silkie'),
 }
 # Math functions each game links from guest/math rather than i386 musl, whose
 # versions use x87 instructions that are slow under CheerpX. Only functions a
@@ -179,8 +180,11 @@ def build_game(name: str, source: Path, cache: Path) -> Path:
         'CARGO_TARGET_I686_UNKNOWN_LINUX_MUSL_RUSTFLAGS':
             f'-C linker-flavor=ld.lld -C strip=symbols --remap-path-prefix={source}=/src/{name}',
     })
+    binary = 'gobble-native' if name == 'gobble-protocol' else name
     command = [cargo, 'build', '--locked', '--release', '--target', TARGET,
-               '--manifest-path', source / 'Cargo.toml', '--bin', name]
+               '--manifest-path', source / 'Cargo.toml', '--bin', binary]
+    if name == 'gobble-protocol':
+        command.append('--no-default-features')
     if name in GUEST_MATH:
         # Link only this guest executable against the math shim. Passing the
         # flags to the final crate avoids recompiling unrelated dependencies.
@@ -190,7 +194,7 @@ def build_game(name: str, source: Path, cache: Path) -> Path:
         for function in GUEST_MATH[name]:
             command.extend(['-C', f'link-arg=--wrap={function}'])
     run(*command, env=env)
-    return cache / 'cargo-target' / TARGET / 'release' / name
+    return cache / 'cargo-target' / TARGET / 'release' / binary
 
 
 def build_sprite_cache(name: str, source: Path, cache: Path) -> Path:
@@ -325,6 +329,8 @@ def populate(root: Path, binaries: dict[str, Path], sources: Path, console_sessi
         options = ''.join(f' {option}' for option in GAMES[name])
         wrapper.write_text(f'#!/bin/sh\nexec /usr/local/libexec/silkie-console-session /usr/local/libexec/{name}{options} "$@"\n')
         wrapper.chmod(0o755)
+        if name == 'gobble-protocol':
+            continue
         # Include the game source and asset/license notices corresponding to
         # these binaries. Never copy target/, credentials, or checkout metadata.
         source = sources / name

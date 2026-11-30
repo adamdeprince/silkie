@@ -11,6 +11,7 @@
 #include "gl.h"
 #include "threading.h"
 #include "screen.h"
+#include "live-state.h"
 #include "monotonic.h"
 #include <termios.h>
 #include <unistd.h>
@@ -112,6 +113,24 @@ static size_t add_queue_count = 0, remove_queue_count = 0;
 static struct pollfd *children_fds = NULL;
 static size_t children_fds_capacity = 0;
 static pthread_mutex_t children_lock, talk_lock;
+static pthread_mutex_t upgrade_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t upgrade_cond = PTHREAD_COND_INITIALIZER;
+static bool upgrade_pause = false, upgrade_talk_exited = false;
+static unsigned upgrade_parked = 0;
+
+static void
+park_for_upgrade(void) {
+    pthread_mutex_lock(&upgrade_lock);
+    if (upgrade_pause) {
+        upgrade_parked++;
+        pthread_cond_broadcast(&upgrade_cond);
+        while (upgrade_pause) pthread_cond_wait(&upgrade_cond, &upgrade_lock);
+        upgrade_parked--;
+        pthread_cond_broadcast(&upgrade_cond);
+    }
+    pthread_mutex_unlock(&upgrade_lock);
+}
+
 static bool kill_signal_received = false, reload_config_signal_received = false;
 static ChildMonitor *the_monitor = NULL;
 
@@ -369,12 +388,14 @@ inject_peer(PyObject *s, PyObject *a) {
     return PyLong_FromUnsignedLongLong(peer_id);
 }
 
+static bool restored_upgrade_peers = false, restored_upgrade_io = false;
+
 static PyObject *
 start(PyObject *s, PyObject *a UNUSED) {
 #define start_doc "start() -> Start the I/O thread"
     ChildMonitor *self = (ChildMonitor *)s;
     int ret;
-    if (self->talk_fd > -1 || self->listen_fd > -1) {
+    if (self->talk_fd > -1 || self->listen_fd > -1 || restored_upgrade_peers) {
         if ((errno = start_talk_thread(self)) != 0) return PyErr_SetFromErrno(PyExc_OSError);
     }
     ret = pthread_create(&self->io_thread, NULL, io_loop, self);
@@ -587,6 +608,55 @@ needs_write(ChildMonitor UNUSED *self, PyObject *args) {
     if (!PyArg_ParseTuple(args, "ky*", &id, &buf)) return NULL;
     if (schedule_write_to_child(id, 1, buf.buf, (size_t)buf.len)) { Py_RETURN_TRUE; }
     Py_RETURN_FALSE;
+}
+
+static PyObject *
+pause_for_upgrade(ChildMonitor *self, PyObject *arg) {
+    int pause = PyObject_IsTrue(arg);
+    if (pause < 0) return NULL;
+    bool failed = false;
+    Py_BEGIN_ALLOW_THREADS
+    pthread_mutex_lock(&upgrade_lock);
+    upgrade_pause = pause;
+    if (pause) {
+        wakeup_io_loop(self, false);
+        wakeup_talk_loop(false);
+        while (upgrade_parked < 1u + (unsigned)talk_thread_started && !upgrade_talk_exited)
+            pthread_cond_wait(&upgrade_cond, &upgrade_lock);
+        if (upgrade_talk_exited) {
+            failed = true;
+            upgrade_pause = false;
+            pthread_cond_broadcast(&upgrade_cond);
+            while (upgrade_parked) pthread_cond_wait(&upgrade_cond, &upgrade_lock);
+        }
+    } else {
+        pthread_cond_broadcast(&upgrade_cond);
+        while (upgrade_parked) pthread_cond_wait(&upgrade_cond, &upgrade_lock);
+    }
+    pthread_mutex_unlock(&upgrade_lock);
+    Py_END_ALLOW_THREADS
+    if (failed) return PyErr_Format(PyExc_RuntimeError, "The remote control I/O thread has stopped");
+    Py_RETURN_NONE;
+}
+
+static PyObject *
+upgrade_children(ChildMonitor *self, PyObject *arg UNUSED) {
+    if (!upgrade_pause) return PyErr_Format(PyExc_RuntimeError, "Child monitor must be paused");
+    if (remove_queue_count || kill_signal_received || reload_config_signal_received) {
+        return PyErr_Format(PyExc_RuntimeError, "Child or signal events are pending, retry the upgrade");
+    }
+    RAII_PyObject(ans, PyDict_New());
+    if (!ans) return NULL;
+    for (size_t i = 0; i < self->count + add_queue_count; i++) {
+        const Child *c = i < self->count ? children + i : add_queue + i - self->count;
+        if (c->needs_removal || c->close_requested || c->child_died) {
+            return PyErr_Format(PyExc_RuntimeError, "A pane is closing, retry the upgrade");
+        }
+        RAII_PyObject(key, PyLong_FromUnsignedLong(c->id));
+        RAII_PyObject(val, Py_BuildValue("ii", c->pid, c->fd));
+        if (!key || !val || PyDict_SetItem(ans, key, val) < 0) return NULL;
+    }
+    return Py_NewRef(ans);
 }
 
 static PyObject *
@@ -1938,7 +2008,6 @@ process_cocoa_pending_actions(void) {
     if (cocoa_pending_actions[NEXT_TAB]) { call_boss(next_tab, NULL); }
     if (cocoa_pending_actions[PREVIOUS_TAB]) { call_boss(previous_tab, NULL); }
     if (cocoa_pending_actions[DETACH_TAB]) { call_boss(detach_tab, NULL); }
-    if (cocoa_pending_actions[NEW_WINDOW]) { call_boss(new_window, NULL); }
     if (cocoa_pending_actions[CLOSE_WINDOW]) { call_boss(close_window, NULL); }
     if (cocoa_pending_actions[KILL_WINDOW]) { call_boss(kill_window, NULL); }
     if (cocoa_pending_actions[RESET_TERMINAL]) { call_boss(clear_terminal, "sO", "reset", Py_True); }
@@ -2364,6 +2433,7 @@ io_loop(void *data) {
     }
 
     while (LIKELY(!self->shutting_down)) {
+        park_for_upgrade();
         children_mutex(lock);
         // A child that exited is no longer polled, so its held output has no deadline here.
         // The main thread flush-parses the remove queue. It does not need a wake for a
@@ -2375,6 +2445,12 @@ io_loop(void *data) {
         }
         add_children(self);
         children_mutex(unlock);
+        if (restored_upgrade_io) {
+            restored_upgrade_io = false;
+            // A child can have exited while the old signal source was closing.
+            reap_children(self, OPT(close_on_child_death));
+            wakeup_main_loop();
+        }
         child_data_received = false;
         for (i = 0; i < self->count + EXTRA_FDS; i++) children_fds[i].revents = 0;
         for (i = 0; i < self->count; i++) {
@@ -2561,6 +2637,76 @@ add_peer(int peer, bool is_remote_control_peer) {
         nuke_socket(peer);
     }
     return ans;
+}
+
+static PyObject *
+upgrade_peers(ChildMonitor *self, PyObject *args) {
+    LiveState s;
+    int reading;
+    if (!PyArg_ParseTuple(args, "Op", &s.file, &reading)) return NULL;
+    s.reading = reading;
+    if (!reading && !upgrade_pause) return PyErr_Format(PyExc_RuntimeError, "Child monitor must be paused");
+    size_t count = talk_data.num_peers;
+    if (!LIVE_FIELD(&s, peer_id_counter) || !LIVE_FIELD(&s, count)) return NULL;
+    if (count > PEER_LIMIT) { live_state_invalid(); return NULL; }
+    if (reading) restored_upgrade_io = true;
+    RAII_PyObject(fds, PyList_New(0));
+    if (!fds) return NULL;
+    if (reading && count) {
+        talk_data.peers = calloc(count, sizeof(Peer));
+        if (!talk_data.peers) return PyErr_NoMemory();
+        talk_data.peers_capacity = count;
+        restored_upgrade_peers = true;
+    }
+    for (size_t i = 0; i < count; i++) {
+        Peer *p = talk_data.peers + i;
+        if (p->waiting_for_async_response) {
+            return PyErr_Format(PyExc_RuntimeError, "A remote control request is in progress, retry the upgrade");
+        }
+        if (!LIVE_FIELD(&s, p->fd) || !LIVE_FIELD(&s, p->id) || !LIVE_FIELD(&s, p->is_remote_control_peer) ||
+            !LIVE_FIELD(&s, p->num_of_unresponded_messages_sent_to_main_thread) ||
+            !LIVE_FIELD(&s, p->finished_reading) || !LIVE_FIELD(&s, p->read.finished) ||
+            !LIVE_FIELD(&s, p->read.capacity) || !LIVE_FIELD(&s, p->read.used) || !LIVE_FIELD(&s, p->read.command_end) ||
+            !LIVE_FIELD(&s, p->write.failed) || !LIVE_FIELD(&s, p->write.used)) return NULL;
+        if (reading) {
+            talk_data.num_peers++;
+            if (p->read.used > p->read.capacity || p->read.command_end > p->read.used) {
+                live_state_invalid(); return NULL;
+            }
+            if (p->read.capacity) {
+                p->read.data = malloc(p->read.capacity);
+                if (!p->read.data) return PyErr_NoMemory();
+            }
+            if (p->write.used) {
+                p->write.data = malloc(p->write.used);
+                if (!p->write.data) return PyErr_NoMemory();
+                p->write.capacity = p->write.used;
+            }
+        }
+        if (!live_state_io(&s, p->read.data, p->read.used) ||
+            !live_state_io(&s, p->write.data, p->write.used)) return NULL;
+        RAII_PyObject(fd, PyLong_FromLong(p->fd));
+        if (!fd || PyList_Append(fds, fd) < 0) return NULL;
+    }
+    count = self->messages_count;
+    if (!LIVE_FIELD(&s, count)) return NULL;
+    if (reading && !grow_array((void **)&self->messages, &self->messages_capacity, count, sizeof(Message))) {
+        return PyErr_NoMemory();
+    }
+    for (size_t i = 0; i < count; i++) {
+        Message *m = self->messages + i;
+        if (!LIVE_FIELD(&s, m->peer_id) || !LIVE_FIELD(&s, m->is_remote_control_peer) ||
+            !LIVE_FIELD(&s, m->sz)) return NULL;
+        if (reading) {
+            self->messages_count++;
+            if (m->sz) {
+                m->data = malloc(m->sz);
+                if (!m->data) return PyErr_NoMemory();
+            }
+        }
+        if (!live_state_io(&s, m->data, m->sz)) return NULL;
+    }
+    return Py_NewRef(fds);
 }
 
 static atomic_int injected_accept_failures = 0; // testing only
@@ -2824,6 +2970,7 @@ talk_loop(void *data) {
     fds[num_listen_fds++].events = POLLIN;
 
     while (LIKELY(!self->shutting_down)) {
+        park_for_upgrade();
         num_peer_fds = 0;
         bool need_to_wakup_main_loop = false;
         talk_mutex(lock);
@@ -2894,6 +3041,10 @@ end:
     talk_data.peers = NULL;
     talk_data.num_peers = talk_data.peers_capacity = 0;
     talk_mutex(unlock);
+    pthread_mutex_lock(&upgrade_lock);
+    upgrade_talk_exited = true;
+    pthread_cond_broadcast(&upgrade_cond);
+    pthread_mutex_unlock(&upgrade_lock);
     return 0;
 }
 
@@ -2932,6 +3083,7 @@ send_response_to_peer(id_type peer_id, const char *msg, size_t msg_sz, bool is_a
 // Boilerplate {{{
 static PyMethodDef methods[] = {
     METHOD(add_child, METH_VARARGS) METHOD(inject_peer, METH_O) METHOD(fail_next_accepts, METH_O) METHOD(needs_write, METH_VARARGS) METHOD(start, METH_NOARGS)
+        METHODB(pause_for_upgrade, METH_O), METHODB(upgrade_children, METH_NOARGS), METHODB(upgrade_peers, METH_VARARGS),
         METHOD(wakeup, METH_NOARGS) METHOD(shutdown_monitor, METH_NOARGS) METHOD(main_loop, METH_NOARGS) METHOD(mark_for_close, METH_VARARGS)
             METHOD(resize_pty, METH_VARARGS) METHODB(handled_signals, METH_NOARGS),
     METHOD(set_wakeup_fd, METH_VARARGS) METHOD(parse_input_once, METH_NOARGS){"set_iutf8_winid", (PyCFunction)pyset_iutf8, METH_VARARGS, ""},

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -148,5 +149,26 @@ func TestAccessibilityBus(t *testing.T) {
 		}
 	case <-ctx.Done():
 		t.Fatal(ctx.Err())
+	}
+}
+
+func TestEditorViewHitAndReveal(t *testing.T) {
+	var output strings.Builder
+	path := panePath(9)
+	p := &Pane{ID: 9, View: 3, Revision: 2, Text: "ii\n\nnext", Frame: [4]int32{10, 20, 40, 12},
+		Rows: [][]int32{{0, 2}, {3, 3}, {4, 8}}, Rects: [][6]int32{{0, 1, 0, 0, 2, 9}, {1, 2, 2, 0, 3, 9}}}
+	b := &bridge{output: &output, nodes: map[dbus.ObjectPath]node{path: {pane: p, runes: []rune(p.Text)}}}
+	text := text{b}
+	m := dbus.Message{Headers: map[dbus.HeaderField]dbus.Variant{dbus.FieldPath: dbus.MakeVariant(path)}}
+	if o, _ := text.GetOffsetAtPoint(m, 13, 23, 1); o != 1 {
+		t.Fatalf("offset: %v", o)
+	}
+	x, y, w, h, _ := text.GetCharacterExtents(m, 1, 1)
+	if x != 12 || y != 20 || w != 3 || h != 9 {
+		t.Fatalf("rect: %v", []int32{x, y, w, h})
+	}
+	ok, err := text.ScrollSubstringTo(m, 4, 5, 0)
+	if !ok || err != nil || output.String() != "[9,3,2,4]\n" {
+		t.Fatalf("reveal: %t %v %q", ok, err, output.String())
 	}
 }

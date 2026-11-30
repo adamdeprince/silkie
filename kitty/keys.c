@@ -9,6 +9,7 @@
 #include "keys.h"
 #include "screen.h"
 #include "glfw-wrapper.h"
+#include "control-codes.h"
 #include <structmember.h>
 extern PyTypeObject Screen_Type;
 
@@ -286,6 +287,59 @@ send_key_to_child(id_type window_id, Screen *screen, const GLFWkeyevent *ev) {
     }
 }
 
+static void
+send_participant_event(Screen *screen, uint64_t participant, const GLFWkeyevent *ev, bool joined) {
+    if (!screen->keyboard_participant_events) {
+        if (ev) send_key_to_child(screen->window_id, screen, ev);
+        return;
+    }
+    if (ev && ev->action == GLFW_REPEAT && !screen->modes.mDECARM) return;
+    const char *op = ev ? "key" : joined ? "join" : "leave";
+    // The frame header is bounded by the wire format, including its uint64 participant ID.
+    char prefix[sizeof("777;keyboard-participants;v=1:op=leave:participant=18446744073709551615")];
+    const size_t prefix_len = (size_t)snprintf(prefix, sizeof(prefix), "777;keyboard-participants;v=1:op=%s:participant=%llu", op, (unsigned long long)participant);
+    if (!ev) {
+        write_escape_code_to_child(screen, ESC_OSC, prefix);
+        return;
+    }
+    char stack_buf[KEY_BUFFER_SIZE];
+    RAII_ALLOC(char, heap_buf, NULL);
+    size_t buf_sz;
+    char *encoded_key = key_encoding_buffer(ev, stack_buf, sizeof(stack_buf), &heap_buf, &buf_sz);
+    if (!encoded_key) return;
+    // Always ask for the complete kitty keyboard event inside the tagged frame.
+    const ssize_t len = encode_glfw_key_event(ev, false, 31, encoded_key, buf_sz);
+    if (len <= 0) return;
+    const char data_field[] = ":data=";
+    size_t frame_size;
+    if ((size_t)len > (SIZE_MAX - 3) / 4 * 3 - 3 ||
+        __builtin_add_overflow(prefix_len + sizeof(data_field), required_buffer_size_for_base64_encode((size_t)len), &frame_size)) {
+        log_error("Keyboard participant event is too large to encode");
+        return;
+    }
+    RAII_ALLOC(char, frame, malloc(frame_size));
+    if (!frame) { log_error("Out of memory encoding a keyboard participant event"); return; }
+    memcpy(frame, prefix, prefix_len);
+    memcpy(frame + prefix_len, data_field, sizeof(data_field) - 1);
+    size_t offset = prefix_len + sizeof(data_field) - 1, out_len = frame_size - offset - 1;
+    base64_encode8((const unsigned char*)encoded_key, (size_t)len, (unsigned char*)frame + offset, &out_len, true);
+    frame[offset + out_len] = 0;
+    write_escape_code_to_child(screen, ESC_OSC, frame);
+}
+
+#ifdef __APPLE__
+bool
+route_keyboard_participant(uint64_t target, uint64_t participant, const GLFWkeyevent *ev, bool joined) {
+    Window *w = window_for_window_id(target);
+    if (!w || !w->render_data.screen) return false;
+    Screen *screen = w->render_data.screen;
+    if (!ev || ev->action == GLFW_RELEASE || (w->visible && screen->visibility_state != 2)) {
+        send_participant_event(screen, participant, ev, joined);
+    }
+    return true;
+}
+#endif
+
 void
 dispatch_buffered_keys(Window *w) {
     if (!w->render_data.screen || !w->buffered_keys.count) return;
@@ -495,19 +549,21 @@ pyencode_key_for_tty(PyObject *self UNUSED, PyObject *args, PyObject *kw) {
 // that sends keyboard input to a window's child, writing to the screen's test child.
 static PyObject *
 pytest_key_input_to_screen(PyObject *self UNUSED, PyObject *args, PyObject *kw) {
-    static char *kwds[] = {"screen", "key", "shifted_key", "alternate_key", "mods", "action", "text", "ime_state", NULL};
+    static char *kwds[] = {"screen", "key", "shifted_key", "alternate_key", "mods", "action", "text", "ime_state", "participant", NULL};
     PyObject *screen_obj;
     unsigned int key = 0, shifted_key = 0, alternate_key = 0, mods = 0, action = GLFW_PRESS;
     int ime_state = GLFW_IME_NONE;
+    unsigned long long participant = 0;
     const char *text = NULL;
     if (!PyArg_ParseTupleAndKeywords(
-            args, kw, "O!|IIIIIzi", kwds, &Screen_Type, &screen_obj, &key, &shifted_key, &alternate_key, &mods, &action, &text, &ime_state))
+            args, kw, "O!|IIIIIziK", kwds, &Screen_Type, &screen_obj, &key, &shifted_key, &alternate_key, &mods, &action, &text, &ime_state, &participant))
         return NULL;
     Screen *screen = (Screen *)screen_obj;
     if (ime_state == GLFW_IME_COMMIT_TEXT) commit_ime_text(screen, text ? text : "");
     else {
         GLFWkeyevent ev = {.key = key, .shifted_key = shifted_key, .alternate_key = alternate_key, .text = text, .action = action, .mods = mods};
-        send_key_to_child(screen->window_id, screen, &ev);
+        if (participant) send_participant_event(screen, participant, &ev, false);
+        else send_key_to_child(screen->window_id, screen, &ev);
     }
     Py_RETURN_NONE;
 }

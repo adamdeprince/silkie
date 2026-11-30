@@ -143,6 +143,15 @@ current_os_window(void) {
     return global_state.os_windows;
 }
 
+Screen *
+screen_for_active_pane(const OSWindow *os_window) {
+    if (!os_window || os_window->active_tab >= os_window->num_tabs) return NULL;
+    const Tab *tab = os_window->tabs + os_window->active_tab;
+    if (tab->active_window >= tab->num_windows) return NULL;
+    const Window *pane = tab->windows + tab->active_window;
+    return pane->visible ? pane->render_data.screen : NULL;
+}
+
 static id_type
 last_focused_os_window_id(void) {
     id_type ans = 0, max_fc_count = 0;
@@ -431,12 +440,18 @@ initialize_window(Window *w, PyObject *title, bool init_gpu_resources) {
 }
 
 static id_type
-add_window(id_type os_window_id, id_type tab_id, PyObject *title) {
+add_window(id_type os_window_id, id_type tab_id, PyObject *title, id_type restored_id) {
     WITH_TAB(os_window_id, tab_id);
     ensure_space_for(tab, windows, Window, tab->num_windows + 1, capacity, 1, true);
     make_os_window_context_current(osw);
     zero_at_i(tab->windows, tab->num_windows);
-    initialize_window(tab->windows + tab->num_windows, title, true);
+    id_type previous_id = global_state.window_id_counter;
+    Window *w = tab->windows + tab->num_windows;
+    initialize_window(w, title, true);
+    if (restored_id) {
+        w->id = restored_id;
+        global_state.window_id_counter = MAX(previous_id, restored_id);
+    }
     return tab->windows[tab->num_windows++].id;
     END_WITH_TAB;
     return 0;
@@ -473,6 +488,9 @@ update_os_window_title(OSWindow *os_window) {
 
 static void
 destroy_window(Window *w) {
+#ifdef __APPLE__
+    if (w->id && glfwCocoaForgetKeyboardTarget) glfwCocoaForgetKeyboardTarget(w->id);
+#endif
     drop_free_data(w);
     drag_free_offer(w, true);
     free(w->pending_clicks.clicks);
@@ -1147,6 +1165,12 @@ PYWRAP1(update_ime_position_for_window) {
     Py_RETURN_FALSE;
 }
 
+PYWRAP1(reserve_window_ids) {
+    id_type last = PyLong_AsUnsignedLongLong(args);
+    if (PyErr_Occurred()) return NULL;
+    global_state.window_id_counter = MAX(last, global_state.window_id_counter);
+    Py_RETURN_NONE;
+}
 PYWRAP0(next_window_id) { return PyLong_FromUnsignedLongLong(global_state.window_id_counter + 1); }
 
 PYWRAP0(last_focused_os_window_id) { return PyLong_FromUnsignedLongLong(last_focused_os_window_id()); }
@@ -2208,9 +2232,9 @@ PYWRAP1(move_window_to_tab) {
 PYWRAP1(add_tab) { return PyLong_FromUnsignedLongLong(add_tab(PyLong_AsUnsignedLongLong(args))); }
 PYWRAP1(add_window) {
     PyObject *title;
-    id_type a, b;
-    PA("KKO", &a, &b, &title);
-    return PyLong_FromUnsignedLongLong(add_window(a, b, title));
+    id_type a, b, restored_id = 0;
+    PA("KKO|K", &a, &b, &title, &restored_id);
+    return PyLong_FromUnsignedLongLong(add_window(a, b, title, restored_id));
 }
 PYWRAP0(current_os_window) {
     OSWindow *w = current_os_window();
@@ -2368,6 +2392,7 @@ static PyMethodDef module_methods[] = {
     MW(pt_to_px, METH_VARARGS),
     MW(add_tab, METH_O),
     MW(add_window, METH_VARARGS),
+    MW(reserve_window_ids, METH_O),
     MW(update_window_title, METH_VARARGS),
     MW(remove_tab, METH_VARARGS),
     MW(remove_window, METH_VARARGS),

@@ -40,6 +40,9 @@ type Role struct {
 
 type Pane struct {
 	ID          uint64
+	View        uint64
+	Revision    uint64
+	Rects       [][6]int32
 	Title, Text string
 	Focused     bool
 	Caret       int32
@@ -81,6 +84,8 @@ type node struct {
 }
 
 type bridge struct {
+	output  io.Writer
+	writeMu sync.Mutex
 	mu      sync.RWMutex
 	conn    *dbus.Conn
 	bus     string
@@ -124,6 +129,9 @@ func (b *bridge) update(windows []Window) {
 		frame := node{parent: root, title: w.Title, role: 23, focused: w.Focused, origin: w.Origin}
 		for _, p := range w.Panes {
 			pp := panePath(p.ID)
+			if p.View != 0 {
+				pp = dbus.ObjectPath(fmt.Sprintf("%s/view_%d", pp, p.View))
+			}
 			next[pp] = node{parent: wp, title: p.Title, role: 60, focused: p.Focused, origin: w.Origin, pane: &p, runes: []rune(p.Text)}
 			frame.children = append(frame.children, pp)
 		}
@@ -374,6 +382,24 @@ func (t text) GetSelection(m dbus.Message, i int32) (int32, int32, *dbus.Error) 
 	}
 	return -1, -1, nil
 }
+func (t text) ScrollSubstringTo(m dbus.Message, start, end int32, where uint32) (bool, *dbus.Error) {
+	n := t.b.node(m)
+	if n.pane == nil || n.pane.View == 0 || start < 0 || end < start || int(end) > len(n.runes) {
+		return false, nil
+	}
+	t.b.writeMu.Lock()
+	defer t.b.writeMu.Unlock()
+	err := json.NewEncoder(t.b.output).Encode([]uint64{n.pane.ID, n.pane.View, n.pane.Revision, uint64(start)})
+	if err != nil {
+		return false, dbus.MakeFailedError(err)
+	}
+	return true, nil
+}
+
+func (t text) ScrollSubstringToPoint(m dbus.Message, start, end int32, coords uint32, x, y int32) (bool, *dbus.Error) {
+	return t.ScrollSubstringTo(m, start, end, 0)
+}
+
 func (t text) SetCaretOffset(int32) (bool, *dbus.Error)             { return false, nil }
 func (t text) AddSelection(int32, int32) (bool, *dbus.Error)        { return false, nil }
 func (t text) RemoveSelection(int32) (bool, *dbus.Error)            { return false, nil }
@@ -425,6 +451,24 @@ func frame(n node, coords uint32) rectangle {
 }
 
 // Physical cells may have disjoint ranges in the spoken text.
+func glyphRangeRect(n node, start, end int32, coords uint32) rectangle {
+	f := frame(n, coords)
+	var bounds rectangle
+	for _, g := range n.pane.Rects {
+		if !(g[0] < end && start < g[1] || start == g[0] && g[0] == g[1]) {
+			continue
+		}
+		x, y := f.X+g[2], f.Y+g[3]
+		r, b := x+g[4], y+g[5]
+		if bounds.Width > 0 {
+			r, b = max(r, bounds.X+bounds.Width), max(b, bounds.Y+bounds.Height)
+			x, y = min(x, bounds.X), min(y, bounds.Y)
+		}
+		bounds = rectangle{x, y, r - x, b - y}
+	}
+	return bounds
+}
+
 func mappedRangeRect(n node, start, end int32, coords uint32) rectangle {
 	f := frame(n, coords)
 	var result rectangle
@@ -454,6 +498,9 @@ func mappedRangeRect(n node, start, end int32, coords uint32) rectangle {
 func characterRect(n node, offset int32, coords uint32) rectangle {
 	if n.pane == nil || len(n.pane.Rows) == 0 || offset < 0 || int(offset) > len(n.runes) {
 		return rectangle{}
+	}
+	if n.pane.View != 0 {
+		return glyphRangeRect(n, offset, offset+1, coords)
 	}
 	if len(n.pane.Cells) != 0 {
 		return mappedRangeRect(n, offset, offset+1, coords)
@@ -501,6 +548,14 @@ func (t text) GetOffsetAtPoint(m dbus.Message, x, y int32, coords uint32) (int32
 	f := frame(n, coords)
 	x, y = x-f.X, y-f.Y
 	if x < 0 || y < 0 || x >= f.Width || y >= f.Height || n.pane == nil || len(n.pane.Rows) == 0 {
+		return -1, nil
+	}
+	if n.pane.View != 0 {
+		for _, g := range n.pane.Rects {
+			if x >= g[2] && y >= g[3] && x < g[2]+g[4] && y < g[3]+g[5] {
+				return g[0], nil
+			}
+		}
 		return -1, nil
 	}
 	if len(n.pane.Cells) != 0 {
@@ -680,7 +735,7 @@ func Run(input io.Reader, output io.Writer) error {
 		return err
 	}
 	defer conn.Close()
-	b := bridge{conn: conn, bus: conn.Names()[0], desktop: reference{"", null},
+	b := bridge{output: output, conn: conn, bus: conn.Names()[0], desktop: reference{"", null},
 		nodes: map[dbus.ObjectPath]node{root: {title: "Silkie", role: 75}}}
 	if err = b.export(); err != nil {
 		return err

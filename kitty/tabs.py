@@ -70,7 +70,7 @@ from .fast_data_types import (
 )
 from .launch_wrapper import LaunchRequest, user_launch_request
 from .layout.base import DragOverlayMode, Layout
-from .layout.interface import all_layouts, create_layout_object_for, evict_cached_layouts
+from .layout.interface import Splits, all_layouts, create_layout_object_for, evict_cached_layouts
 from .progress import ProgressState
 from .tab_bar import TabBar, TabBarData, WindowDropTarget, apply_title_template
 from .types import CloseEvent, DockSpec, WindowResizeDragData, ac
@@ -951,14 +951,25 @@ class Tab:  # {{{
         else:
             self.goto_layout(layout_name)
 
-    @ac('win', 'Split the active pane vertically, placing a new pane to its right')
-    def split_pane_vertically(self) -> None:
-        if self.current_layout.name != 'splits':
+    def _split_pane(self, location: str) -> None:
+        previous_layout = self.current_layout
+        if not isinstance(previous_layout, Splits):
             layout = next((x for x in self.enabled_layouts if x.partition(':')[0] == 'splits'), 'splits')
             if layout not in self.enabled_layouts:
                 self.enabled_layouts.append(layout)
-            self.goto_layout(layout)
-        self.new_window(location='vsplit')
+            self._set_current_layout(layout)
+            if isinstance(self.current_layout, Splits) and not previous_layout.only_active_window_visible:
+                self.current_layout.adopt_tiled_geometry(self.windows)
+            self.relayout()
+        self.new_window(location=location, launch_request=user_launch_request('window'))
+
+    @ac('win', 'Split the active pane horizontally, placing a new pane below it')
+    def split_pane_horizontally(self) -> None:
+        self._split_pane('hsplit')
+
+    @ac('win', 'Split the active pane vertically, placing a new pane to its right')
+    def split_pane_vertically(self) -> None:
+        self._split_pane('vsplit')
 
     def resize_window_by(self, window_id: int, increment: float, is_horizontal: bool, fraction: float = 0) -> str | None:
         if (dock := self.windows.dock_for_window_id(window_id)) is not None and dock.dock is not None:

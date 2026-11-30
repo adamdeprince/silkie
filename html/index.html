@@ -252,6 +252,7 @@ respond to a stylus, and understand the display it is running on.</p>
 <p>Open source · Main branch: <a class="reference external" href="https://github.com/adamdeprince/silkie/tree/silkie">silkie</a></p>
 </div>
 </div>
+<div class="home-demo docutils container">
 <link rel="stylesheet" href="_static/demo/demo.css">
 <div class="browser-demo-window">
   <section class="demo-panel" id="demo-panel" aria-label="Interactive Silkie terminal">
@@ -268,13 +269,22 @@ respond to a stylus, and understand the display it is running on.</p>
   <a href="browser-demo.html?game=silkie-loophole" data-demo-game="silkie-loophole" target="silkie-silkie-loophole">Silkie Loophole</a> ·
   <a href="browser-demo.html?game=ground-stop" data-demo-game="ground-stop" target="silkie-ground-stop">Ground Stop</a> ·
   <a href="browser-demo.html?game=silkie-sprint" data-demo-game="silkie-sprint" target="silkie-silkie-sprint">Silkie Sprint</a> ·
-  <a href="browser-demo.html?game=silkie-scramble" data-demo-game="silkie-scramble" target="silkie-silkie-scramble">Silkie Scramble</a>.
+  <a href="browser-demo.html?game=silkie-scramble" data-demo-game="silkie-scramble" target="silkie-silkie-scramble">Silkie Scramble</a> ·
+  <a href="browser-demo.html?game=gobble-protocol" data-demo-game="gobble-protocol" target="silkie-gobble-protocol">Gobble Protocol</a>.
   Use <strong>Fullscreen</strong> to fill the display.
   <a href="browser-ssh.html">SSH setup</a> ·
   <a href="https://cheerpx.io/">Powered by CheerpX</a></p>
 </div>
 <noscript><p>Enable JavaScript to run the WebAssembly terminal.</p></noscript>
-<script type="module" src="_static/demo/app.mjs"></script><div class="lineage docutils container">
+<script type="module" src="_static/demo/app.mjs"></script><div class="recent-changes docutils container">
+<h2 id="recent-changes">Recent changes</h2><ul class="simple">
+<li><p><a class="reference internal" href="flow-protocol.html"><span class="doc">Vertical writing</span></a> — Change a pane’s writing direction and keep text upright.</p></li>
+<li><p><a class="reference external" href="flow-protocol.html#reading-order">Screen reader order</a> — Guide VoiceOver and Orca character by character.</p></li>
+<li><p><a class="reference external" href="accessibility.html#speech-over-the-terminal">Terminal speech</a> — Queue speech with voice settings for each utterance.</p></li>
+</ul>
+</div>
+</div>
+<div class="lineage docutils container">
 <p class="rubric">Specifications and documentation</p>
 <div class="lineage-silkie docutils container">
 <p><strong>03 / Silkie extensions</strong></p>
@@ -293,74 +303,145 @@ and tools called kittens. <a class="reference external" href="https://sw.kovidgo
 </div>
 </div>
 <section id="features">
-<h2>Features<a class="headerlink" href="#features" title="Link to this heading">¶</a></h2>
-<p>Silkie adds protocols that applications can discover and use as needed.
-Support depends on the operating system, input device, display, and compositor;
-each specification describes its capabilities and limits.</p>
-<section id="fonts-and-typography">
-<h3>Fonts and typography<a class="headerlink" href="#fonts-and-typography" title="Link to this heading">¶</a></h3>
-<p>Mix Iosevka’s sans-serif and slab-serif faces, select weights from Thin to
-Heavy, and control slant in either direction. Regional CJK font preferences
-preserve character widths and the terminal grid. Font files are installed
-separately; see <a class="reference internal" href="font-protocol.html"><span class="doc">Font selection protocol</span></a> for configuration and escape sequences.</p>
+<span id="id1"></span><h2>Features<a class="headerlink" href="#features" title="Link to this heading">¶</a></h2>
+<p>Silkie extends kitty with the desktop features, tools, and terminal protocols
+below. Applications can <a class="reference internal" href="capabilities-protocol.html"><span class="doc">query extension support</span></a> at
+runtime. Support can depend on the operating system, compositor, display, and
+input device. See the <a class="reference external" href="https://sw.kovidgoyal.net/kitty/">kitty manual</a> for
+inherited behavior.</p>
+<section id="windows-tabs-and-scrollback">
+<h3>Windows, tabs, and scrollback<a class="headerlink" href="#windows-tabs-and-scrollback" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>Live upgrades</strong> replace Silkie in place while keeping shells, SSH
+sessions, pane layouts, and scrollback. See <a class="reference internal" href="window-actions.html#live-upgrade"><span class="std std-ref">Upgrade a running Silkie instance</span></a>.</p></li>
+<li><p><strong>Native tabs, menus, and Settings</strong> use AppKit on macOS and GTK on Linux.
+Open named profiles with their own appearance, shell, directory, and
+environment, and adjust scrollback and contrast from tab settings. See
+<a class="reference external" href="https://github.com/adamdeprince/silkie/blob/silkie/docs/native-ui.rst">native windows and profiles</a>.</p></li>
+<li><p><strong>Pane actions</strong> split the focused pane below or to the right while
+preserving its neighbors. Silkie also provides a command to kill an
+unresponsive pane and its foreground process group. See <a class="reference internal" href="window-actions.html"><span class="doc">Window actions</span></a>.</p></li>
+<li><p><strong>Search and scrollback</strong> include native incremental Find with Unicode and
+regular-expression matching, plus unlimited scrollback by default with
+background zstd compression. See <a class="reference internal" href="configuration.html#find-in-terminal"><span class="std std-ref">Find in terminal output</span></a> and
+<a class="reference internal" href="configuration.html#opt-scrollback_compression"><code class="xref std std-opt docutils literal notranslate"><span class="pre">scrollback_compression</span></code></a>.</p></li>
+</ul>
 </section>
-<section id="pen-touch-and-gestures">
-<h3>Pen, touch, and gestures<a class="headerlink" href="#pen-touch-and-gestures" title="Link to this heading">¶</a></h3>
-<p>Give applications pressure and tilt information, touch contacts, smooth
-scrolling, and gesture events. Inspect what a device reports with the
-<a class="reference internal" href="show-pointer.html"><span class="doc">show_pointer kitten</span></a>.</p>
-<p><a class="reference internal" href="tablet-protocol.html"><span class="doc">Tablet input</span></a> · <a class="reference internal" href="scroll-protocol.html"><span class="doc">Scrolling</span></a> ·
-<a class="reference internal" href="gesture-protocol.html"><span class="doc">Gestures</span></a> · <a class="reference internal" href="haptic-protocol.html"><span class="doc">Haptics</span></a></p>
+<section id="input-and-collaboration">
+<h3>Input and collaboration<a class="headerlink" href="#input-and-collaboration" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>Pair Programming on macOS</strong> assigns physical keyboards to panes and
+lets applications identify participants. Input Trial identifies and pairs
+devices, and paired mice can focus panes with independent full-screen
+pointers. See <a class="reference internal" href="window-actions.html#share-a-mac-with-multiple-keyboards"><span class="std std-ref">Pair Programming on macOS</span></a>.</p></li>
+<li><p><strong>Tablet and touch input</strong> reports available pressure, tilt, simultaneous
+contacts, and tablet controls. Applications can also use timestamped
+<a class="reference internal" href="scroll-protocol.html"><span class="doc">scroll deltas</span></a>, <a class="reference internal" href="gesture-protocol.html"><span class="doc">gesture reports</span></a>,
+and <a class="reference internal" href="haptic-protocol.html"><span class="doc">haptic feedback</span></a>. See <a class="reference internal" href="tablet-protocol.html"><span class="doc">Tablet pointer protocol</span></a>.</p></li>
+<li><p><strong>Image pointers</strong> let applications use a graphics image as a custom
+pointer with a chosen hotspot. See <a class="reference internal" href="pointer-image-protocol.html"><span class="doc">Image pointer extension</span></a>.</p></li>
+<li><p><strong>Mac keyboard mappings</strong> distinguish number-row keys from keypad keys,
+including keypad Clear, and can request delivery of reserved shortcuts
+with <code class="docutils literal notranslate"><span class="pre">--grab-keyboard</span></code>. See <a class="reference internal" href="configuration.html"><span class="doc">Silkie configuration</span></a>.</p></li>
+</ul>
 </section>
-<section id="vector-graphics-and-ink">
-<h3>Vector graphics and ink<a class="headerlink" href="#vector-graphics-and-ink" title="Link to this heading">¶</a></h3>
-<p>Send paths, styled text and scenes for the terminal to render at the displayed
-size, with session fonts, text measurement, nested window clips and HDR color.
-Let the terminal draw pen strokes as input arrives, without waiting for
-each sample to make a round trip to the application.
-Transmit <a class="reference internal" href="vector-protocol.html#svg-graphics"><span class="std std-ref">SVG documents</span></a> through the graphics protocol
-and let Silkie render them at the displayed size.</p>
-<p><a class="reference internal" href="vector-protocol.html"><span class="doc">Vector images</span></a> · <a class="reference internal" href="ink-protocol.html"><span class="doc">Terminal-side ink</span></a> ·
-<a class="reference internal" href="gpu-surface-protocol.html"><span class="doc">GPU surfaces</span></a></p>
-<p>Send one-, two-, four-, or eight-bit grayscale pixels and RGB565 without
-requiring compression; <a class="reference internal" href="packed-image-protocol.html"><span class="doc">Packed image formats</span></a> describes the compact
-wire encodings, independent of the display’s color model.
-<a class="reference internal" href="palette-image-protocol.html"><span class="doc">Palette images</span></a> adds images of one- to eight-bit indices into a
-palette of RGBA colors that can be replaced without resending the pixels. Send
-16-bit gray, RGB10A2 and 16-bit RGBA at their full precision, encoded with
-sRGB, linear, PQ or HLG, so that HDR10 frames go to the GPU as they are; see
-<a class="reference internal" href="precision-image-protocol.html"><span class="doc">High precision images</span></a>. Images of any size are drawn, from tiles when they
-are larger than a GPU texture, with mipmaps when shown smaller than they are,
-and stay without a storage quota; see <a class="reference internal" href="image-tiling.html"><span class="doc">Large images and image storage</span></a>.</p>
+<section id="text-and-typography">
+<h3>Text and typography<a class="headerlink" href="#text-and-typography" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>Font roles</strong> let applications select a family, weight, italic style, and slant
+in terminal text. Silkie defaults to Iosevka Extended and supports regional
+CJK font choices while preserving the grid. See <a class="reference internal" href="font-protocol.html"><span class="doc">Font selection protocol</span></a>.</p></li>
+<li><p><strong>Writing directions</strong> let applications choose separate inline and line
+axes, including upright vertical writing. Cursor movement, wrapping,
+selection, images, and pointer coordinates follow the logical grid. See
+<a class="reference internal" href="flow-protocol.html"><span class="doc">Writing direction and reading order</span></a>.</p></li>
+</ul>
 </section>
-<section id="accessibility">
-<h3>Accessibility<a class="headerlink" href="#accessibility" title="Link to this heading">¶</a></h3>
-<p>Magnify and pan the active pane while keeping the same terminal grid.
-Silkie redraws text and vector graphics at the selected scale.
-Review the descriptions of charts, diagrams, and other images in the active
-pane with a keyboard or screen reader. Programs can describe each placement
-and identify decorative artwork. See <a class="reference internal" href="accessibility.html"><span class="doc">Accessibility</span></a>.</p>
+<section id="accessibility-and-application-controls">
+<h3>Accessibility and application controls<a class="headerlink" href="#accessibility-and-application-controls" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>Pane magnification</strong> lets you pan and zoom without changing the terminal grid.
+Text and vector graphics are redrawn at the chosen scale. See <a class="reference internal" href="accessibility.html"><span class="doc">Accessibility</span></a>.</p></li>
+<li><p><strong>Screen reader navigation</strong> exposes panes to VoiceOver and Orca. An
+application can label text and images, link text cells and graphic glyphs
+into a reading order, or expose separate editor views with their own
+focus, caret, selection, and glyph geometry. Users can also review image
+descriptions from the keyboard. See <a class="reference internal" href="accessibility.html"><span class="doc">Accessibility</span></a> and <a class="reference internal" href="flow-protocol.html"><span class="doc">Writing direction and reading order</span></a>.</p></li>
+<li><p><strong>Announcements and speech</strong> let applications send screen reader
+announcements or queue synthesized speech with voice, language, rate, and
+pitch settings. See <a class="reference internal" href="accessibility.html"><span class="doc">Accessibility</span></a>.</p></li>
+<li><p><strong>Native Copy, Cut, and Select All</strong> work with selections managed by the
+application, including text drawn as graphics. Applications can also
+handle native Find, Find and Replace, Undo, Redo, Open, Save, and Print.
+See <a class="reference internal" href="selection-protocol.html"><span class="doc">Application selection protocol</span></a> and <a class="reference internal" href="application-actions-protocol.html"><span class="doc">Application commands</span></a>.</p></li>
+</ul>
 </section>
-<section id="find-in-terminal-output">
-<h3>Find in terminal output<a class="headerlink" href="#find-in-terminal-output" title="Link to this heading">¶</a></h3>
-<p>Search the active pane and its compressed scrollback with <strong>Edit → Find</strong>.
-Silkie highlights matches as you type. See <a class="reference internal" href="configuration.html#find-in-terminal"><span class="std std-ref">Find in terminal output</span></a> for
-shortcuts and settings.</p>
+<section id="graphics-and-ink">
+<h3>Graphics and ink<a class="headerlink" href="#graphics-and-ink" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>Retained vector graphics</strong> support paths, gradients, styled text, text
+measurement, nested clips, and incremental scene edits. Silkie renders
+retained scenes and static SVG at the displayed size. See
+<a class="reference internal" href="vector-protocol.html"><span class="doc">Vector images</span></a> and <a class="reference internal" href="vector-protocol.html#svg-graphics"><span class="std std-ref">SVG transmission</span></a>.</p></li>
+<li><p><strong>Terminal-side ink</strong> draws pressure-sensitive strokes as input arrives.
+Programs can accept the strokes into a retained scene. See <a class="reference internal" href="ink-protocol.html"><span class="doc">Terminal-side ink</span></a>.</p></li>
+<li><p><strong>Raster image formats</strong> include packed grayscale and RGB565,
+replaceable RGBA palettes, and high-precision gray and color with sRGB,
+linear, PQ, or HLG transfer functions. See <a class="reference internal" href="packed-image-protocol.html"><span class="doc">Packed image formats</span></a>,
+<a class="reference internal" href="palette-image-protocol.html"><span class="doc">Palette images</span></a>, and <a class="reference internal" href="precision-image-protocol.html"><span class="doc">High precision images</span></a>.</p></li>
+<li><p><strong>Large images</strong> use tiles beyond the GPU texture size, mipmaps when
+scaled down, and no fixed image storage quota. See <a class="reference internal" href="image-tiling.html"><span class="doc">Large images and image storage</span></a>.</p></li>
+<li><p><strong>GPU surface sharing</strong> accepts IOSurface on macOS and DMA-BUF on Linux,
+with zero-copy import where supported. See <a class="reference internal" href="gpu-surface-protocol.html"><span class="doc">GPU surfaces (zero-copy)</span></a>.</p></li>
+</ul>
 </section>
-<section id="color-beyond-ordinary-sdr">
-<h3>Color beyond ordinary SDR<a class="headerlink" href="#color-beyond-ordinary-sdr" title="Link to this heading">¶</a></h3>
-<p>Use wider color spaces, request brightness above SDR white on supported
-displays, and give text colors with sixteen bits per channel. Query the
-available headroom and control transparency at the cell level.</p>
-<p><a class="reference internal" href="hdr-protocol.html"><span class="doc">HDR</span></a> · <a class="reference internal" href="wide-gamut-protocol.html"><span class="doc">Wide gamut</span></a> ·
-<a class="reference internal" href="deep-color-protocol.html"><span class="doc">Deep colors</span></a> · <a class="reference internal" href="cell-alpha-protocol.html"><span class="doc">Cell alpha</span></a></p>
+<section id="color-and-displays">
+<h3>Color and displays<a class="headerlink" href="#color-and-displays" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>HDR and wide gamut</strong> support brightness above SDR white, wide-gamut
+text and graphics, and 16-bit-per-channel text colors. Background alpha
+can vary by cell. See <a class="reference internal" href="hdr-protocol.html"><span class="doc">HDR brightness protocol</span></a>, <a class="reference internal" href="wide-gamut-protocol.html"><span class="doc">Wide gamut colors</span></a>,
+<a class="reference internal" href="deep-color-protocol.html"><span class="doc">Deep colors</span></a>, and <a class="reference internal" href="cell-alpha-protocol.html"><span class="doc">Cell background alpha</span></a>.</p></li>
+<li><p><strong>E-paper and grayscale</strong> settings follow the display a window is on.
+Silkie can reduce updates and animation on e-paper and use grayscale output.
+Minimum text contrast can also be set per pane. See <a class="reference internal" href="configuration.html"><span class="doc">Silkie configuration</span></a>.</p></li>
+<li><p><strong>Monitor information</strong> reports display size, scale, refresh, color model,
+channel precision, and HDR headroom as available. Programs can subscribe
+to changes. See <a class="reference internal" href="display-protocol.html"><span class="doc">Display protocol</span></a>.</p></li>
+<li><p><strong>Spatial display on macOS</strong> adds per-glyph and image depth, red/blue
+stereo, and experimental side-by-side output and XREAL tracking. See
+<a class="reference internal" href="spatial-protocol.html"><span class="doc">Spatial display and depth</span></a>.</p></li>
+</ul>
 </section>
-<section id="display-and-presentation-feedback">
-<h3>Display and presentation feedback<a class="headerlink" href="#display-and-presentation-feedback" title="Link to this heading">¶</a></h3>
-<p>Learn about the display, receive input timing information, and track when a
-frame is presented. Use those reports to coordinate drawing with the terminal.</p>
-<p><a class="reference internal" href="display-protocol.html"><span class="doc">Display information</span></a> · <a class="reference internal" href="latency-protocol.html"><span class="doc">Latency</span></a> ·
-<a class="reference internal" href="frame-protocol.html"><span class="doc">Frame presentation</span></a></p>
+<section id="application-integration">
+<h3>Application integration<a class="headerlink" href="#application-integration" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>Input latency and frame feedback</strong> let applications request lower-latency
+input delivery and track presentation of their own frames. See
+<a class="reference internal" href="latency-protocol.html"><span class="doc">Low latency protocol</span></a> and <a class="reference internal" href="frame-protocol.html"><span class="doc">Frame presentation protocol</span></a>.</p></li>
+<li><p><strong>Notification return paths</strong> let a click restore the originating pane
+through nested multiplexers. Silkie also handles additional ConEmu OSC 9
+subcommands. See <a class="reference internal" href="notification-routing.html"><span class="doc">Desktop notification routing</span></a>.</p></li>
+<li><p><strong>Program status</strong> reports from OSC 7501 can show progress, completion, a
+blocked task, or failure in native tab badges and on the macOS Dock icon.
+See the <a class="reference external" href="https://github.com/adamdeprince/silkie/blob/silkie/docs/misc-protocol.rst#reporting-the-status-of-a-program">program status documentation</a>.</p></li>
+<li><p><strong>SSH agent transport</strong> lets Odin Seat or Skiff keep a stable agent socket
+while the provider follows the attached terminal. See <a class="reference internal" href="ssh-agent-protocol.html"><span class="doc">SSH agent transport</span></a>.</p></li>
+<li><p><strong>Protocol discovery and input limits</strong> cover the OSC 777 extensions,
+supported graphics formats, common reset and framing rules, and optional
+size or rendering limits. See <a class="reference internal" href="capabilities-protocol.html"><span class="doc">Extension capabilities protocol</span></a>,
+<a class="reference internal" href="extension-framing.html"><span class="doc">OSC 777 extension framing</span></a>, and <a class="reference internal" href="configuration.html"><span class="doc">Silkie configuration</span></a>.</p></li>
+</ul>
+</section>
+<section id="configuration-and-tools">
+<h3>Configuration and tools<a class="headerlink" href="#configuration-and-tools" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>Input and monitor inspection</strong> includes the <a class="reference internal" href="show-pointer.html"><span class="doc">show_pointer kitten</span></a> for live input reports and a monitor identifier tool for
+matching displays in <a class="reference internal" href="configuration.html"><span class="doc">Silkie configuration</span></a>.</p></li>
+<li><p><strong>Separate configuration</strong> uses <code class="docutils literal notranslate"><span class="pre">silkie.conf</span></code> and Silkie-specific
+environment variables, so Silkie can run alongside kitty. See
+<a class="reference internal" href="configuration.html"><span class="doc">Silkie configuration</span></a> and <a class="reference internal" href="environment.html"><span class="doc">Environment variables</span></a>.</p></li>
+</ul>
 </section>
 </section>
 <section id="games">
@@ -373,6 +454,9 @@ last working airport. <strong>Silkie Sprint</strong> crosses roads and rivers;
 All five run in the browser’s Linux terminal and support native Silkie
 and kitty terminals.</p>
 <p><a class="reference internal" href="games.html"><span class="doc">Play the games, watch gameplay, and find installation instructions</span></a>.</p>
+<p><strong>Gobble Protocol</strong> is a multiplayer Thanksgiving game on one shared farm.
+<a class="reference external" href="https://gobble.goblinreactor.com/">Play in your browser</a> or
+<a class="reference external" href="https://gobble.goblinreactor.com/terminal/">get the terminal game</a>.</p>
 </section>
 <section id="install">
 <h2>Install<a class="headerlink" href="#install" title="Link to this heading">¶</a></h2>

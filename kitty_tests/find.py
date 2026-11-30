@@ -646,9 +646,43 @@ class TestFindBar(BaseTest):
             w.find()
             self.assertTrue(find.find_bars[w.os_window_id].visible)
             find.close_find_bar(w.os_window_id)
-            from kitty.constants import is_macos
-            if not is_macos:
+            with patch('kitty.native_ui.is_macos', False):
                 model = native_menu_model()
                 edit = next(m for m in model if m['title'] == 'Edit')
                 find_menu = next(m for m in edit['items'] if m.get('title') == 'Find')
                 self.ae([i['action'] for i in find_menu['items'] if 'action' in i][:4], ['find', 'find_next', 'find_previous', 'find_selection'])
+                self.ae([i['application_action'] for i in edit['items'] if 'application_action' in i], ['undo', 'redo'])
+                self.ae([i['application_action'] for i in find_menu['items'] if 'application_action' in i], ['find-replace'])
+                file_menu = next(m for m in model if m['title'] == 'File')
+                self.ae([i['application_action'] for i in file_menu['items'] if 'application_action' in i], ['open', 'save', 'save-as', 'print'])
+
+    def test_find_commands_route_to_subscribed_application(self):
+        from kitty import find
+
+        self.set_options()
+        _, w = self.make()
+        w.set_find_prompt = lambda text: None
+        w.text_for_selection = lambda: 'terminal'
+        w.screen.draw('terminal search text')
+        c = w.screen.callbacks
+        boss = SimpleNamespace(window_id_map={w.id: w}, active_window=w)
+        subscribe = b'\x1b]777;actions;v=1:op=mode:find=1:find-next=1:find-previous=1:find-selection=1\x1b\\'
+        parse_bytes(w.screen, subscribe)
+        c.clear()
+        with patch('kitty.find.get_boss', return_value=boss), patch('kitty.fast_data_types.native_find_bar', return_value=False), \
+                patch('kitty.find.add_timer', return_value=1), patch('kitty.find.remove_timer'):
+            try:
+                w.find()
+                w.find_next()
+                w.find_previous()
+                w.find_selection()
+                self.ae(re.findall(rb'event:action=([^:]+):t=', c.wtcbuf), [b'find', b'find-next', b'find-previous', b'find-selection'])
+                self.assertIsNone(find.bar_for(w, create=False))
+                c.clear()
+                w.find('terminal')
+                bar = find.bar_for(w, create=False)
+                self.assertEqual(bar.query, 'terminal')
+                w.find_next()
+                self.ae(c.wtcbuf, b'')
+            finally:
+                find.close_find_bar(w.os_window_id)

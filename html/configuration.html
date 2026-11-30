@@ -284,6 +284,8 @@
 <li class="toctree-l2"><a class="reference internal" href="pointer-image-protocol.html">Image pointer extension</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ink-protocol.html">Terminal-side ink</a></li>
 <li class="toctree-l2"><a class="reference internal" href="notification-routing.html">Desktop notification routing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="selection-protocol.html">Application selection protocol</a></li>
+<li class="toctree-l2"><a class="reference internal" href="application-actions-protocol.html">Application commands</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ssh-agent-protocol.html">SSH agent transport</a></li>
 <li class="toctree-l2"><a class="reference internal" href="accessibility.html">Accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="vector-protocol.html">Vector images</a></li>
@@ -392,6 +394,29 @@ change that shortcut in <strong>System Settings → Keyboard → Keyboard Shortc
 Mission Control</strong>, or start Silkie with <code class="docutils literal notranslate"><span class="pre">--grab-keyboard</span></code> to request system
 shortcuts while it is frontmost. macOS may require Accessibility permission
 for the latter. On media-first keyboards, use Fn-F11 for the function key.</p>
+</section>
+<section id="magic-keyboard-with-numeric-keypad">
+<h2>Magic Keyboard with Numeric Keypad<a class="headerlink" href="#magic-keyboard-with-numeric-keypad" title="Link to this heading">¶</a></h2>
+<p>Use <code class="docutils literal notranslate"><span class="pre">f13</span></code> through <code class="docutils literal notranslate"><span class="pre">f19</span></code> for the extra function keys. macOS may reserve
+some function keys for system shortcuts, such as display brightness.</p>
+<ul class="simple">
+<li><p>Use <code class="docutils literal notranslate"><span class="pre">0</span></code> through <code class="docutils literal notranslate"><span class="pre">9</span></code> for the number row, and <code class="docutils literal notranslate"><span class="pre">kp_0</span></code> through
+<code class="docutils literal notranslate"><span class="pre">kp_9</span></code> for the keypad.</p></li>
+<li><p>Use <code class="docutils literal notranslate"><span class="pre">kp_decimal</span></code>, <code class="docutils literal notranslate"><span class="pre">kp_divide</span></code>, <code class="docutils literal notranslate"><span class="pre">kp_multiply</span></code>, <code class="docutils literal notranslate"><span class="pre">kp_subtract</span></code>,
+<code class="docutils literal notranslate"><span class="pre">kp_add</span></code>, <code class="docutils literal notranslate"><span class="pre">kp_equal</span></code>, and <code class="docutils literal notranslate"><span class="pre">kp_enter</span></code> for the keypad operators
+and Enter. For Clear, use <code class="docutils literal notranslate"><span class="pre">kp_clear</span></code> or <code class="docutils literal notranslate"><span class="pre">num_lock</span></code>.</p></li>
+<li><p>Use <code class="docutils literal notranslate"><span class="pre">backspace</span></code> for the Delete key above Return and <code class="docutils literal notranslate"><span class="pre">delete</span></code> for
+the forward Delete key in the navigation cluster.</p></li>
+</ul>
+<p>For example, these three keys can open different panes or tabs:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="nb">map</span> <span class="n">f13</span> <span class="n">new_tab</span>
+<span class="nb">map</span> <span class="n">cmd</span><span class="o">+</span><span class="mi">1</span> <span class="n">split_pane_horizontally</span>
+<span class="nb">map</span> <span class="n">cmd</span><span class="o">+</span><span class="n">kp_1</span> <span class="n">split_pane_vertically</span>
+</pre></div>
+</div>
+<p>Use <code class="docutils literal notranslate"><span class="pre">kitten</span> <span class="pre">show-key</span> <span class="pre">-m</span> <span class="pre">kitty</span></code> to inspect the keys as a terminal
+application receives them. Run it with keys that have no active Silkie
+mapping, since mapped keys trigger their actions before reaching the program.</p>
 </section>
 <section id="spatial-display">
 <h2>Spatial display<a class="headerlink" href="#spatial-display" title="Link to this heading">¶</a></h2>
@@ -613,6 +638,8 @@ the active pane. On macOS, press <code class="docutils literal notranslate"><spa
 <code class="docutils literal notranslate"><span class="pre">Enter</span></code> in the search field to move toward older output. <strong>Find Previous</strong>
 or <code class="docutils literal notranslate"><span class="pre">Shift+Enter</span></code> moves toward newer output. <strong>Use Selection for Find</strong>
 searches for the selected text. Matches may cross soft wraps.</p>
+<p>Terminal applications can subscribe to these commands to search their own
+content. See <a class="reference internal" href="application-actions-protocol.html"><span class="doc">Application commands</span></a>.</p>
 <p>Set <code class="docutils literal notranslate"><span class="pre">find_match_foreground</span></code> and <code class="docutils literal notranslate"><span class="pre">find_match_background</span></code> for all matches,
 and <code class="docutils literal notranslate"><span class="pre">find_current_foreground</span></code> and <code class="docutils literal notranslate"><span class="pre">find_current_background</span></code> for the
 selected match.</p>
@@ -1011,6 +1038,7 @@ override this per pane using Silkie’s writing direction protocol.</p>
 <li><a class="reference internal" href="#configuration-paths">Configuration paths</a></li>
 <li><a class="reference internal" href="#quitting-on-macos">Quitting on macOS</a></li>
 <li><a class="reference internal" href="#function-keys-on-macos">Function keys on macOS</a></li>
+<li><a class="reference internal" href="#magic-keyboard-with-numeric-keypad">Magic Keyboard with Numeric Keypad</a></li>
 <li><a class="reference internal" href="#spatial-display">Spatial display</a></li>
 <li><a class="reference internal" href="#ssh-agent-forwarding">SSH agent forwarding</a></li>
 <li><a class="reference internal" href="#e-paper-and-color-switching">E-paper and color switching</a></li>

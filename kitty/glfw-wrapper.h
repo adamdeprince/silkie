@@ -1968,6 +1968,13 @@ typedef void (*GLFWtabletpadfun)(GLFWwindow *, const GLFWTabletPadEvent *);
  *  @ingroup input
  */
 typedef void (*GLFWkeyboardfun)(GLFWwindow *, GLFWkeyevent *);
+typedef bool (*GLFWkeyboarddevicefun)(uint64_t target, uint64_t participant, const GLFWkeyevent *event, bool joined);
+typedef void (*GLFWkeyboardfocusfun)(uint64_t participant, uint64_t target, void *context);
+typedef void (*GLFWpairpointerpanefun)(GLFWwindow *, uint64_t participant);
+
+typedef enum { GLFW_EDIT_NONE, GLFW_EDIT_CUT, GLFW_EDIT_SELECT_ALL } GLFWEditAction;
+// When perform is false, query whether the focused terminal handles the action.
+typedef bool (*GLFWeditactionfun)(GLFWwindow *, GLFWEditAction action, bool perform);
 
 typedef enum {
     GLFW_DRAG_DATA_REQUEST, // request data for specified mime type
@@ -3118,6 +3125,10 @@ typedef GLFWcocoatextinputfilterfun (*glfwSetCocoaTextInputFilter_func)(GLFWwind
 GFW_EXTERN glfwSetCocoaTextInputFilter_func glfwSetCocoaTextInputFilter_impl;
 #define glfwSetCocoaTextInputFilter glfwSetCocoaTextInputFilter_impl
 
+typedef void (*glfwCocoaSetEditActionCallback_func)(GLFWwindow*, GLFWeditactionfun);
+GFW_EXTERN glfwCocoaSetEditActionCallback_func glfwCocoaSetEditActionCallback_impl;
+#define glfwCocoaSetEditActionCallback glfwCocoaSetEditActionCallback_impl
+
 typedef GLFWhandleurlopen (*glfwSetCocoaURLOpenCallback_func)(GLFWhandleurlopen);
 GFW_EXTERN glfwSetCocoaURLOpenCallback_func glfwSetCocoaURLOpenCallback_impl;
 #define glfwSetCocoaURLOpenCallback glfwSetCocoaURLOpenCallback_impl
@@ -3137,6 +3148,46 @@ GFW_EXTERN glfwSetApplicationWillFinishLaunching_func glfwSetApplicationWillFini
 typedef uint32_t (*glfwGetCocoaKeyEquivalent_func)(uint32_t, int, int*);
 GFW_EXTERN glfwGetCocoaKeyEquivalent_func glfwGetCocoaKeyEquivalent_impl;
 #define glfwGetCocoaKeyEquivalent glfwGetCocoaKeyEquivalent_impl
+
+typedef const char* (*glfwCocoaAssignKeyboardDevice_func)(uint64_t, GLFWkeyboarddevicefun);
+GFW_EXTERN glfwCocoaAssignKeyboardDevice_func glfwCocoaAssignKeyboardDevice_impl;
+#define glfwCocoaAssignKeyboardDevice glfwCocoaAssignKeyboardDevice_impl
+
+typedef bool (*glfwCocoaPairProgrammingEnabled_func)(void);
+GFW_EXTERN glfwCocoaPairProgrammingEnabled_func glfwCocoaPairProgrammingEnabled_impl;
+#define glfwCocoaPairProgrammingEnabled glfwCocoaPairProgrammingEnabled_impl
+
+typedef void (*glfwCocoaSetPairProgrammingEnabled_func)(bool);
+GFW_EXTERN glfwCocoaSetPairProgrammingEnabled_func glfwCocoaSetPairProgrammingEnabled_impl;
+#define glfwCocoaSetPairProgrammingEnabled glfwCocoaSetPairProgrammingEnabled_impl
+
+typedef void (*glfwCocoaVisitKeyboardFocus_func)(GLFWkeyboardfocusfun, void*);
+GFW_EXTERN glfwCocoaVisitKeyboardFocus_func glfwCocoaVisitKeyboardFocus_impl;
+#define glfwCocoaVisitKeyboardFocus glfwCocoaVisitKeyboardFocus_impl
+
+typedef bool (*glfwCocoaToggleKeyboardFocus_func)(uint64_t, uint64_t);
+GFW_EXTERN glfwCocoaToggleKeyboardFocus_func glfwCocoaToggleKeyboardFocus_impl;
+#define glfwCocoaToggleKeyboardFocus glfwCocoaToggleKeyboardFocus_impl
+
+typedef void (*glfwCocoaToggleInputTrial_func)(void);
+GFW_EXTERN glfwCocoaToggleInputTrial_func glfwCocoaToggleInputTrial_impl;
+#define glfwCocoaToggleInputTrial glfwCocoaToggleInputTrial_impl
+
+typedef void (*glfwCocoaSetPairPointerPaneCallback_func)(GLFWpairpointerpanefun);
+GFW_EXTERN glfwCocoaSetPairPointerPaneCallback_func glfwCocoaSetPairPointerPaneCallback_impl;
+#define glfwCocoaSetPairPointerPaneCallback glfwCocoaSetPairPointerPaneCallback_impl
+
+typedef bool (*glfwCocoaSetPairedKeyboardPane_func)(uint64_t, uint64_t, GLFWkeyboarddevicefun);
+GFW_EXTERN glfwCocoaSetPairedKeyboardPane_func glfwCocoaSetPairedKeyboardPane_impl;
+#define glfwCocoaSetPairedKeyboardPane glfwCocoaSetPairedKeyboardPane_impl
+
+typedef void (*glfwCocoaForgetKeyboardTarget_func)(uint64_t);
+GFW_EXTERN glfwCocoaForgetKeyboardTarget_func glfwCocoaForgetKeyboardTarget_impl;
+#define glfwCocoaForgetKeyboardTarget glfwCocoaForgetKeyboardTarget_impl
+
+typedef void (*glfwCocoaReportKeyboardParticipants_func)(uint64_t);
+GFW_EXTERN glfwCocoaReportKeyboardParticipants_func glfwCocoaReportKeyboardParticipants_impl;
+#define glfwCocoaReportKeyboardParticipants glfwCocoaReportKeyboardParticipants_impl
 
 typedef void (*glfwCocoaRequestRenderFrame_func)(GLFWwindow*, GLFWcocoarenderframefun);
 GFW_EXTERN glfwCocoaRequestRenderFrame_func glfwCocoaRequestRenderFrame_impl;

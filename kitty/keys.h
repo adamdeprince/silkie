@@ -28,3 +28,6 @@ size_t key_encoding_buffer_size(const GLFWkeyevent *e);
 ssize_t encode_glfw_key_event(const GLFWkeyevent *e, const bool cursor_key_mode, const unsigned flags, char *output, size_t output_size);
 
 bool is_modifier_key(const uint32_t key);
+#ifdef __APPLE__
+bool route_keyboard_participant(uint64_t target, uint64_t participant, const GLFWkeyevent *ev, bool joined);
+#endif

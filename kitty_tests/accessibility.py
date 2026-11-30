@@ -102,7 +102,7 @@ class TestImageAccessibility(BaseTest):
         original = s.image_descriptions()
         self.ae(original[0][6], ('informative', '', description, ''))
         for fields in (
-            'v=3:i=9:p=1', 'v=1:p=1', 'v=1:i=9', 'v=1:i=0:p=1', 'v=1:i=9:p=0', 'v=1:i=9:p=4294967296',
+            'v=2:i=9:p=1', 'v=3:i=9:p=1', 'v=4:i=9:p=1', 'v=1:p=1', 'v=1:i=9', 'v=1:i=0:p=1', 'v=1:i=9:p=0', 'v=1:i=9:p=4294967296',
             'v=1:i=9:p=1:purpose=important', 'v=1:i=9:p=1:name=x%4', 'v=1:i=9:p=1:name=x%zz', 'v=1:i=9:p=1:name=%FF',
             'v=1:i=9:p=1:name=%00', 'v=1:i=9:p=1:name=%0A', 'v=1:i=9:p=1:details=%1B', 'v=1:i=9:p=1:details=%C2%9B',
             'v=1:i=9:p=1:p=2', 'v=1:i=9:p=1:description=a:description=b',
@@ -186,19 +186,98 @@ class TestPaneAccessibility(BaseTest):
         screen.callbacks.accessibility_clear_text = annotations.clear
         screen.callbacks.accessibility_announce = lambda text, assertive: messages.append((text, assertive)) or 'OK'
         screen.draw('❯ *.txt')
-        prompt = 'v=2:op=set-text:range=1:row=1:column=1:end_row=1:end_column=2:role=prompt:label=Search%3A:id=1'
-        decor = 'v=2:op=set-text:range=2:row=1:column=3:end_row=1:end_column=4:role=decorative'
-        success = b'\x1b]777;a11y;v=2:op=ack:id=1:status=OK\x1b\\'
+        prompt = 'v=1:op=set-text:range=1:row=1:column=1:end_row=1:end_column=2:role=prompt:label=Search%3A:id=1'
+        decor = 'v=1:op=set-text:range=2:row=1:column=3:end_row=1:end_column=4:role=decorative'
+        success = b'\x1b]777;a11y;v=1:op=ack:id=1:status=OK\x1b\\'
         self.ae(annotate(screen, prompt), success)
         self.ae(annotate(screen, decor), b'')
-        self.ae(annotate(screen, 'v=2:op=announce:text=Search%20failed:priority=assertive:id=1'), success)
+        self.ae(annotate(screen, 'v=1:op=announce:text=Search%20failed:priority=assertive:id=1'), success)
         for _ in range(128):
             snapshot = pane_text(screen, annotations)
             self.ae(snapshot['text'], 'Search: .txt\n')
             self.ae(snapshot['roles'], [(0, 7, 'prompt')])
         self.ae(messages, [('Search failed', True)])
-        self.ae(annotate(screen, 'v=2:op=announce:text=%00:priority=assertive:id=1'), b'')
-        self.ae(annotate(screen, 'v=2:op=clear-text:range=1:id=1'), success)
+        self.ae(annotate(screen, 'v=1:op=announce:text=%00:priority=assertive:id=1'), b'')
+        self.ae(annotate(screen, 'v=1:op=clear-text:range=1:id=1'), success)
         screen.cursor_position(1, 3)
         screen.draw('+')
         self.ae(pane_text(screen, annotations)['text'], '❯ +.txt\n')
+
+
+class TestGraphicGlyphs(BaseTest):
+    def test_subcell_glyphs_and_native_links(self):
+        import json
+        from kitty.accessibility import graphic_glyphs
+        s = self.create_screen(cols=8, lines=2)
+        s.draw('A')
+        put = 'a=T,f=24,i=7,p=3,s=8,v=2,C=1'
+        self.ae(parse_response(send_command(s, put, b'abc' * 16)), 'OK')
+        s.cursor_position(2, 1)
+        s.draw('Z')
+        records = [
+            {'x': 4, 'y': 1, 'tts': '春', 'description': 'spring symbol', 'next': ['relative', -3, 0]},
+            {'x': 1, 'y': 1, 'tts': '!', 'next': ['cell', 0, 1]},
+        ]
+        def send(records):
+            return annotate(s, 'v=1:op=set-glyphs:i=7:p=3:id=9:glyphs=' + quote(json.dumps(records)))
+        self.assertIn(b'status=OK', send(records))
+        parse_bytes(s, b'\x1b]777;flow;v=1:op=link:x=0:y=0:next=absolute:next_x=1:next_y=0\x1b\\')
+        snap = pane_text(s)
+        self.ae(snap['text'], 'A春!Z')
+        self.ae(snap['cells'][0][1], (1, 3))
+        self.ae([g.description for g in graphic_glyphs(s).values() if g.description], ['spring symbol'])
+        for bad in (records * 2, [{'x': 8, 'y': 0}], [{'x': True, 'y': 1}], [{'x': 0, 'y': 0, 'tts': '\x1b'}]):
+            self.assertIn(b'status=EINVAL', send(bad))
+            self.ae(pane_text(s)['text'], snap['text'])
+        self.assertIn(b'status=OK', send([]))
+        self.assertNotIn('春', pane_text(s)['text'])
+        send(records)
+        send_command(s, 'a=d,d=i,i=7,p=3')
+        self.ae(graphic_glyphs(s), {})
+
+    def test_long_glyph_chain_and_replacement(self):
+        import json
+        count = 5000
+        s = self.create_screen()
+        self.ae(parse_response(send_command(s, f'a=T,f=24,i=9,p=1,s={count},v=1,c=2,r=1,C=1', b'abc' * count)), 'OK')
+        records = [{'x': x, 'y': 0, 'tts': 'a', 'next': ['absolute', x - 1, 0]} for x in range(count - 1, 0, -1)]
+        records.append({'x': 0, 'y': 0, 'tts': '!'})
+        for first in ('A', 'B'):
+            records[0]['tts'] = first
+            annotate(s, 'v=1:op=set-glyphs:i=9:p=1:glyphs=' + quote(json.dumps(records)))
+            self.ae(pane_text(s)['text'], first + 'a' * (count - 2) + '!')
+
+
+class TestEditorViews(BaseTest):
+    def test_editor_view_ranges_lifetime_and_multiple_buffers(self):
+        import json
+        from types import SimpleNamespace
+        from kitty.text_views import TextViews
+
+        screen = self.create_screen(cols=6, lines=4, cell_width=10, cell_height=20)
+        views = TextViews()
+        screen.callbacks.accessibility_update_view = lambda key, data: views.update(screen, key, data)
+        window = SimpleNamespace(screen=screen, id=17, accessibility_frame=(0, 0, 60, 80), is_focused=True, title='Silkie')
+        state = dict(text='A\n\nAA\n', caret=4, selection=[5, 4], visible=[0, 5], focused=True,
+                     frame=[0, 0, 20, 40], pixels=True, name='first', revision=1,
+                     rects=[[3, 4, 0, 20, 4, 8], [4, 5, 4, 20, 3, 8]])
+        def update(key, delta):
+            return annotate(screen, f'v=1:op=view:view={key}:id=1:data=' + quote(json.dumps(delta)))
+        self.assertIn(b'status=OK', update(1, state))
+        self.assertIn(b'status=OK', update(2, dict(state, frame=[2, 1, 20, 40], name='second')))
+        a, b = views.snapshots(window)
+        self.ae((a['focused'], b['focused']), (False, True))
+        self.ae(a['text'], state['text'])
+        self.ae(a['rows'], [(0, 1), (2, 2), (3, 5), (6, 6)])
+        self.ae(b['frame'], (20, 20, 20, 40))
+        self.ae(b['rects'], [(3, 4, 0, 20, 4, 8), (4, 5, 4, 20, 3, 8)])
+        self.ae(b['selections'], [[4, 5]])
+        self.assertIn(b'status=OK', update(2, {'caret': 3}))
+        self.assertIn(b'status=EINVAL', update(2, {'caret': 20}))
+        self.ae(views.snapshots(window)[1]['caret'], 3)
+        self.assertIn(b'status=OK', update(2, {'edit': [3, 5, 'BB'], 'revision': 2}))
+        self.ae(views.snapshots(window)[1]['text'], 'A\n\nBB\n')
+        self.assertIn(b'status=OK', annotate(screen, 'v=1:op=clear-view:view=1:id=1'))
+        self.ae(len(views.snapshots(window)), 1)
+        parse_bytes(screen, b'\x1b[?1049h')
+        self.ae(views.snapshots(window), [])

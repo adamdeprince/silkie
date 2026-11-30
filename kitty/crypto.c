@@ -6,6 +6,7 @@
  */
 
 #include "data-types.h"
+#include "live-state.h"
 #include "crypto.h"
 #include "cross-platform-random.h"
 
@@ -324,8 +325,33 @@ static PyGetSetDef getsetters[] = {
     {NULL} /* Sentinel */
 };
 
+static PyObject *
+live_upgrade_key(EllipticCurveKey *self, PyObject *args) {
+    LiveState s;
+    int reading;
+    if (!PyArg_ParseTuple(args, "Op", &s.file, &reading)) return NULL;
+    s.reading = reading;
+    // X25519 private keys always contain 32 bytes (RFC 7748).
+    unsigned char key[32] = {0};
+    size_t len = sizeof(key);
+    if (!reading && (EVP_PKEY_get_raw_private_key(self->key, key, &len) != 1 || len != sizeof(key))) {
+        OPENSSL_cleanse(key, sizeof(key));
+        return set_error_from_openssl("Could not export the remote-control key");
+    }
+    bool ok = live_state_io(&s, key, len);
+    EVP_PKEY *restored = ok && reading ? EVP_PKEY_new_raw_private_key(self->algorithm, NULL, key, len) : NULL;
+    OPENSSL_cleanse(key, sizeof(key));
+    if (!ok) return NULL;
+    if (reading) {
+        if (!restored) return set_error_from_openssl("Could not restore the remote-control key");
+        EVP_PKEY_free(self->key);
+        self->key = restored;
+    }
+    Py_RETURN_NONE;
+}
+
 static PyMethodDef methods[] = {
-    METHODB(derive_secret, METH_VARARGS), {NULL} /* Sentinel */
+    METHODB(derive_secret, METH_VARARGS), METHODB(live_upgrade_key, METH_VARARGS), {NULL} /* Sentinel */
 };
 
 

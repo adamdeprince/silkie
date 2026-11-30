@@ -5081,8 +5081,8 @@ For more details, see :doc:`launch`.
 """,
 )
 map(
-    'New window',
-    'new_window cmd+enter new_window',
+    'Split pane horizontally',
+    'split_pane_horizontally cmd+enter split_pane_horizontally',
     only='macos',
 )
 

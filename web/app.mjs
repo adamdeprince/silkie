@@ -5,6 +5,8 @@ import {createTerminal} from './terminal.mjs';
 
 const language = document.documentElement.lang;
 const t = createTranslator(language);
+const gameLanguages = language.startsWith('zh')
+    ? [language, ...navigator.languages] : [...navigator.languages, language];
 
 const start = document.querySelector('#demo-start');
 const status = document.querySelector('#demo-status');
@@ -92,6 +94,8 @@ async function startShell() {
                 onData: bytes => session?.send(bytes),
                 onResize: (cols, rows) => session?.resize(cols, rows),
                 onLink: uri => { void openLink(uri).catch(error => message(error.message)); },
+                onOsc: payload => session?.gobble?.command(payload),
+                onHandoff: () => session?.gobble?.close(),
                 onCopyError: error => message(t('Copy failed: {error}', {error:error.message || error})),
                 onError: error => {
                     terminalFailure = true;
@@ -104,7 +108,7 @@ async function startShell() {
             message(t('Starting Linux…'));
             const CheerpX = await import(CHEERPX_MODULE);
             session = new DemoSession({
-                CheerpX, manifest, terminal, game, language, onState, onLogin,
+                CheerpX, manifest, terminal, game, language, gameLanguages, onState, onLogin,
                 onNetwork: (state, text) => {
                     message(text);
                     if (state === 'connected') {

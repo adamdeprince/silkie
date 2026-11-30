@@ -224,7 +224,7 @@ class Mappings:
                 # and pass it on.
                 if is_macos and (w := get_boss().active_window):
                     for action in global_key_action:
-                        if action.definition == 'copy_or_noop' and not w.screen.has_selection():
+                        if action.definition == 'copy_or_noop' and not w.has_selection():
                             return False
                         # a key of Find whose menu item does not have it, as it goes to the program
                         if key_goes_to_terminal(w, self.global_trigger_of(action), action.definition):

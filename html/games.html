@@ -284,6 +284,8 @@
 <li class="toctree-l2"><a class="reference internal" href="pointer-image-protocol.html">Image pointer extension</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ink-protocol.html">Terminal-side ink</a></li>
 <li class="toctree-l2"><a class="reference internal" href="notification-routing.html">Desktop notification routing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="selection-protocol.html">Application selection protocol</a></li>
+<li class="toctree-l2"><a class="reference internal" href="application-actions-protocol.html">Application commands</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ssh-agent-protocol.html">SSH agent transport</a></li>
 <li class="toctree-l2"><a class="reference internal" href="accessibility.html">Accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="vector-protocol.html">Vector images</a></li>
@@ -341,7 +343,7 @@
         <article role="main" id="furo-main-content">
           <section id="games-for-silkie-and-kitty">
 <h1>Games for Silkie and kitty<a class="headerlink" href="#games-for-silkie-and-kitty" title="Link to this heading">¶</a></h1>
-<p>Play all five games in the website’s Linux terminal, or run them in native
+<p>Play these games in the website’s Linux terminal, or run them in native
 Silkie and kitty terminals. Each browser link opens a terminal filling its
 own window and starts the game automatically. Use <strong>Fullscreen</strong> to hide
 the browser controls. Each game keeps its own files and saves in this
@@ -352,7 +354,19 @@ browser’s local storage; reopening its link returns to the running window.</p>
   <li><a href="browser-demo.html?game=ground-stop" target="silkie-ground-stop">Play Ground Stop full screen</a></li>
   <li><a href="browser-demo.html?game=silkie-sprint" target="silkie-silkie-sprint">Play Silkie Sprint full screen</a></li>
   <li><a href="browser-demo.html?game=silkie-scramble" target="silkie-silkie-scramble">Play Silkie Scramble full screen</a></li>
-</ul><section id="presidential">
+</ul><section id="gobble-protocol">
+<h2>Gobble Protocol<a class="headerlink" href="#gobble-protocol" title="Link to this heading">¶</a></h2>
+<p>Join a shared Thanksgiving farm in Montpelier, Vermont. Survive as poultry
+or slip away with supplies as a raccoon. Browser and terminal players
+share the same farm.</p>
+<p><a class="reference external" href="https://gobble.goblinreactor.com/">Play in your browser</a> or
+<a class="reference external" href="https://gobble.goblinreactor.com/terminal/">download the terminal game</a>.
+You can also <a class="reference external" href="browser-demo.html?game=gobble-protocol">play in Silkie’s Linux shell</a>
+or type <code class="docutils literal notranslate"><span class="pre">gobble-protocol</span></code> at the homepage prompt.
+Silkie’s Linux website installer also attempts to install the separate
+Gobble Protocol package. Run <code class="docutils literal notranslate"><span class="pre">gobble-native</span></code> from Silkie or kitty.</p>
+</section>
+<section id="presidential">
 <h2>Presidential<a class="headerlink" href="#presidential" title="Link to this heading">¶</a></h2>
 <p>You are President of the United States. Read the daily briefing, draft
 orders, and press GO to advance a day in a simulation of the world economy.
@@ -543,6 +557,7 @@ for tmux or screen.</p>
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">Games for Silkie and kitty</a><ul>
+<li><a class="reference internal" href="#gobble-protocol">Gobble Protocol</a></li>
 <li><a class="reference internal" href="#presidential">Presidential</a></li>
 <li><a class="reference internal" href="#silkie-loophole">Silkie Loophole</a></li>
 <li><a class="reference internal" href="#ground-stop">Ground Stop</a></li>

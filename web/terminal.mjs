@@ -6,6 +6,7 @@ import {VectorScene} from './vector.mjs';
 import {createColorContext, cellPaint, decodeGraphicsPixels, parseVectorPaint, respondColorOSC} from './color.mjs';
 import {BrowserInput, bracketedPaste, parseOSC, integer} from './input.mjs';
 import {InkController} from './ink.mjs';
+import {gobblePointerRecord} from './gobble-bridge.mjs';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -122,7 +123,7 @@ export class KittyGraphics {
             if (!['t', 'T', 'q', 'e'].includes(action)) throw new Error('ENOTSUP: unsupported graphics action');
             if ((fields.t || 'd') !== 'd') throw new Error('ENOTSUP: browser graphics require inline data');
             const format = Number(fields.f || 32);
-            if (action !== 'e' && ![24, 32, 64, 100, 200].includes(format)) throw new Error('ENOTSUP: unsupported image format');
+            if (action !== 'e' && ![24, 32, 64, 100, 200, 201].includes(format)) throw new Error('ENOTSUP: unsupported image format');
             const encodedData = parts.join('');
             let data;
             if (Uint8Array.fromBase64) data = Uint8Array.fromBase64(encodedData);
@@ -148,6 +149,15 @@ export class KittyGraphics {
                 } else if (format === 100) {
                     bitmap = await createImageBitmap(new Blob([data], {type: 'image/png'}));
                     if (lifetime !== this.lifetime) { bitmap.close(); return; }
+                } else if (format === 201) {
+                    // Decode SVG as an image, outside the page's DOM and script context.
+                    const url = URL.createObjectURL(new Blob([data], {type: 'image/svg+xml'}));
+                    try {
+                        bitmap = new Image();
+                        bitmap.src = url;
+                        await bitmap.decode();
+                        if (lifetime !== this.lifetime) return;
+                    } finally { URL.revokeObjectURL(url); }
                 } else bitmap = decodeGraphicsPixels(fields, data, {makeCanvas: this.makeCanvas, capabilities: this.colors});
                 if (action === 'q') bitmap?.close?.();
                 else {
@@ -321,7 +331,7 @@ export function acknowledgeInputHandoff(payload, {core, keyboard, send}) {
     return true;
 }
 
-export async function createTerminal(element, { wasmUrl = new URL('silkie-terminal.wasm', import.meta.url), onData = () => {}, onResize = () => {}, onError = error => console.error(error), onLink = () => {}, onCopyError = () => {}, fontSize = 14, convertEol = false, language = 'en' } = {}) {
+export async function createTerminal(element, { wasmUrl = new URL('silkie-terminal.wasm', import.meta.url), onData = () => {}, onResize = () => {}, onError = error => console.error(error), onLink = () => {}, onOsc = () => {}, onHandoff = () => {}, onCopyError = () => {}, fontSize = 14, convertEol = false, language = 'en' } = {}) {
     const t = createTranslator(language);
     const core = await createCore(wasmUrl);
     const canvas = document.createElement('canvas');
@@ -384,8 +394,21 @@ export async function createTerminal(element, { wasmUrl = new URL('silkie-termin
     const schedule = () => { if (!frame && !disposed) frame = requestAnimationFrame(render); };
     const graphics = new KittyGraphics({reply: send, changed: schedule, colors: colors.capabilities});
     const ink = new InkController({placementsForImage: id => graphics.placementsForImage(id, cw, ch, dpr), send, changed: schedule, onError: fail});
-    const pointers = new BrowserInput(canvas, {send, changed: schedule, ink,
+    let gobbleTouch = false;
+    const gamePointerSend = report => {
+        if (!gobbleTouch) { send(report); return; }
+        const record = gobblePointerRecord(parseOSC(report), cols * cw * dpr, rows * ch * dpr);
+        if (record && core.modes() & 2) send(bracketedPaste(record));
+    };
+    const pointers = new BrowserInput(canvas, {send: gamePointerSend, changed: schedule, ink,
         geometry: () => ({width: cols * cw * dpr, height: rows * ch * dpr, cellWidth: cw * dpr, cellHeight: ch * dpr})});
+    function setGobbleTouch(enabled) {
+        if (gobbleTouch === enabled) return;
+        // Cancel old contacts before changing how reports are delivered.
+        pointers.command(`777;tablet-pointer;v=1:op=mode:mode=${enabled ? 3 : 0}`);
+        gobbleTouch = enabled;
+        input.inputMode = enabled ? 'none' : '';
+    }
     const actualCapabilities = {...capabilities, ...colors.capabilities, ...pointers.capabilities, displayProtocol: true};
     function withPointerReplies(reply, action) {
         const previous = [pointers.send, ink.send, pointers.haptics.send];
@@ -400,11 +423,18 @@ export async function createTerminal(element, { wasmUrl = new URL('silkie-termin
         else if (kind === 'clear-graphics') graphics.clear();
         else if (kind === 'reset-graphics') { graphics.dispose(); ink.active.clear(); }
         else if (kind === 'reset-input') {
+            setGobbleTouch(false);
             pointers.contacts.clear();
             withPointerReplies(reply, () => pointers.reset());
         }
         else if (kind === 'scroll') graphics.scroll(Number(payload));
         else if (kind === 'osc') {
+            if (payload === '777;gobble;touch;1' || payload === '777;gobble;touch;0') {
+                if (payload.endsWith(';0')) setGobbleTouch(false);
+                else if (scope === screenScope && core.modes() & 2) setGobbleTouch(true);
+                return;
+            }
+            if (payload.startsWith('777;gobble;')) { onOsc(payload); return; }
             // Apply mode cleanup even if the app has already left its screen,
             // but never send a delayed reply into the following shell.
             const handled = withPointerReplies(reply, () => pointers.command(payload));
@@ -488,14 +518,33 @@ export async function createTerminal(element, { wasmUrl = new URL('silkie-termin
         schedule();
     });
     // A window/tab can lose focus while its textarea remains activeElement.
-    listen(window, 'blur', () => keyboard.releaseAll(core.modes(), core.kittyFlags(), send));
+    function releaseOnWindowBlur() {
+        keyboard.releaseAll(core.modes(), core.kittyFlags(), send);
+        if (gobbleTouch && document.activeElement === input && core.modes() & 1024) send(`${ESC}[O`);
+    }
+    listen(window, 'blur', releaseOnWindowBlur);
     listen(document, 'visibilitychange', () => {
-        if (document.visibilityState === 'hidden') keyboard.releaseAll(core.modes(), core.kittyFlags(), send);
+        if (document.visibilityState === 'hidden') releaseOnWindowBlur();
     });
-    let pressed = 0;
-    const mouse = (event, code, release = false) => {
+    let pressed = 0, mouseContact = null;
+    const mouse = (event, code, release = false, canceled = false) => {
         const modes = core.modes(); if (!(modes & (4 | 8 | 16))) return false;
         const box = canvas.getBoundingClientRect();
+        if (gobbleTouch && event.pointerType === 'mouse' && (code === 0 || code === 32)) {
+            // Use the same subpixel coordinates as pen and touch, even when
+            // a compact terminal button sits between two mouse-report cells.
+            const width = cols * cw * dpr, height = rows * ch * dpr;
+            const coordinate = (position, start, drawn, pixels) => String(Math.round((position - start) * pixels * 256 / drawn));
+            const record = gobblePointerRecord({selector:'tablet-pointer', fields: {
+                op:'event', v:'1', kind:'1', device:'1', contact:String(event.pointerId),
+                phase:canceled ? '4' : release ? '3' : code === 32 ? '2' : '1',
+                x:coordinate(event.clientX, box.left, box.width, width),
+                y:coordinate(event.clientY, box.top, box.height, height),
+            }}, width, height);
+            if (record && modes & 2) send(bracketedPaste(record));
+            event.preventDefault();
+            return true;
+        }
         const px = Math.max(0, Math.min(cols * cw - 1, event.clientX - box.left)); const py = Math.max(0, Math.min(rows * ch - 1, event.clientY - box.top));
         const x = modes & 32 ? Math.floor(px * dpr) + 1 : Math.floor(px / cw) + 1;
         const y = modes & 32 ? Math.floor(py * dpr) + 1 : Math.floor(py / ch) + 1;
@@ -515,14 +564,17 @@ export async function createTerminal(element, { wasmUrl = new URL('silkie-termin
         input.focus({preventScroll: true});
         if (pointers.handle(event, 'pointerdown')) return;
         pressed = event.button === 1 ? 1 : event.button === 2 ? 2 : 0;
+        mouseContact = event.pointerId;
         canvas.setPointerCapture(event.pointerId);
-        if (event.button === 0 && (event.shiftKey || !(core.modes() & (4 | 8 | 16)))) {
+        if (event.button === 0 && ((event.shiftKey && !gobbleTouch) || !(core.modes() & (4 | 8 | 16)))) {
             const cell = cellAt(event); selection.start(cell.line, cell.column); selecting = true;
             input.value = ''; schedule(); event.preventDefault();
         } else mouse(event, pressed);
     });
     listen(canvas, 'pointerup', event => {
         if (pointers.handle(event, 'pointerup')) return;
+        if (mouseContact !== event.pointerId) return;
+        mouseContact = null;
         if (selecting) {
             selecting = false;
             if (selection.bounds()) { input.value = selection.text(); input.select(); }
@@ -536,11 +588,17 @@ export async function createTerminal(element, { wasmUrl = new URL('silkie-termin
         if (selecting) { const cell = cellAt(event); selection.extend(cell.line, cell.column); schedule(); }
         else {
             const mode = core.modes();
-            canvas.style.cursor = cellAt(event).link ? 'pointer' : 'text';
+            canvas.style.cursor = gobbleTouch ? 'default' : cellAt(event).link ? 'pointer' : 'text';
             if ((mode & 16) || ((mode & 8) && event.buttons)) mouse(event, (event.buttons ? pressed : 3) + 32);
         }
     });
-    listen(canvas, 'pointercancel', event => { pointers.handle(event, 'pointercancel'); selecting = false; pressed = 0; });
+    function cancelPointer(event) {
+        if (pointers.handle(event, 'pointercancel') || mouseContact !== event.pointerId) return;
+        if (!selecting) mouse(event, pressed, true, true);
+        mouseContact = null; selecting = false; pressed = 0;
+    }
+    listen(canvas, 'pointercancel', cancelPointer);
+    listen(canvas, 'lostpointercapture', cancelPointer);
     listen(canvas, 'pointerleave', event => { pointers.handle(event, 'pointerleave'); });
     listen(canvas, 'contextmenu', event => { if ((core.modes() & (4 | 8 | 16)) && !event.shiftKey) event.preventDefault(); });
     listen(canvas, 'wheel', event => {
@@ -577,6 +635,8 @@ export async function createTerminal(element, { wasmUrl = new URL('silkie-termin
                 for (const event of events) {
                     if (event[0] === 'keyboard-scope') { keyboard.changeScope(); continue; }
                     if (event[0] === 'osc' && acknowledgeInputHandoff(event[1], {core, keyboard, send})) {
+                        onHandoff();
+                        setGobbleTouch(false);
                         guestScope = {}; screenScope = {};
                         withPointerReplies(() => {}, () => pointers.reset());
                         graphics.dispose(); ink.active.clear();

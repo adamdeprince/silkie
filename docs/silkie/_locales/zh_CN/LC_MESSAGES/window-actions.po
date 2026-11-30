@@ -23,7 +23,82 @@ msgstr ""
 msgid "Window actions"
 msgstr "窗口操作"
 
-#: docs/silkie/window-actions.rst:5
+msgid "Split a pane"
+msgstr "拆分窗格"
+
+msgid "**Shell → Split Pane Horizontally** opens a pane below the active pane. **Shell → Split Pane Vertically** opens one to its right. You can mix directions in the same tab. Each split divides the active pane, so splitting the bottom pane vertically leaves the top pane spanning the tab."
+msgstr "**Shell → Split Pane Horizontally（水平拆分窗格）** 在当前窗格下方打开新窗格。**Shell → Split Pane Vertically（垂直拆分窗格）** 在其右侧打开新窗格。同一个标签页可以混用两个方向。每次拆分都作用于当前窗格，因此垂直拆分底部窗格后，顶部窗格仍会横跨整个标签页。"
+
+msgid "Silkie switches to the splits layout when needed and carries over the arrangement of the existing tiled panes. On macOS, **Cmd-Return** splits horizontally by default. You can bind either action in ``silkie.conf``::"
+msgstr "Silkie 会在需要时切换到拆分布局，并保留现有平铺窗格的排列。在 macOS 上，默认按 **Cmd-Return** 水平拆分。可以在 ``silkie.conf`` 中为这两个操作设置快捷键::"
+
+msgid "For inherited layout behavior, see `kitty's layouts documentation <https://sw.kovidgoyal.net/kitty/layouts/>`_."
+msgstr "继承的布局行为见 `kitty 布局文档 <https://sw.kovidgoyal.net/kitty/layouts/>`_。"
+
+#: docs/silkie/window-actions.rst:27
+msgid "Pair Programming on macOS"
+msgstr "macOS 上的结对编程"
+
+msgid "Pair Programming is off when Silkie starts. Choose **Shell → Pair Programming** to turn it on. The checkmark shows whether the mode is on."
+msgstr "Silkie 启动时结对编程处于关闭状态。选择 **Shell → Pair Programming（结对编程）** 即可开启。菜单项上的勾号表示该模式已开启。"
+
+msgid "Click the pane for the first person. Choose **Shell → Assign Keyboard to Pane…**, then press Space on their keyboard. Silkie consumes that key to make the assignment. macOS may ask you to grant **Input Monitoring** in **System Settings → Privacy & Security**."
+msgstr "点击第一位使用者的窗格，选择 **Shell → Assign Keyboard to Pane…（将键盘分配给窗格）**，然后在对方的键盘上按空格键。Silkie 会用这次按键完成分配。macOS 可能会要求在 **系统设置 → 隐私与安全性** 中授予 **输入监控** 权限。"
+
+#: docs/silkie/window-actions.rst:33
+msgid "Select the receiving pane for the second person and repeat the assignment with their keyboard. You can select the same pane or another visible pane, including one in another Silkie window."
+msgstr "选中第二位使用者的目标窗格，用对方的键盘重复分配。可以选择同一个窗格，也可以选择另一个可见窗格，包括另一个 Silkie 窗口中的窗格。"
+
+#: docs/silkie/window-actions.rst:36
+msgid "To change focus for an enrolled keyboard, click the destination pane and open **Shell**. Entries such as **Keyboard 1 Focus** show a checkmark for keyboards assigned to that pane. Check an entry to move its keyboard to the selected pane. Uncheck it to clear focus and keep the keyboard enrolled. You can check several keyboards for the same pane."
+msgstr "如需更改已登记键盘的焦点，点击目标窗格，再打开 **Shell** 菜单。每个已登记的键盘都有类似 **Keyboard 1 Focus（键盘 1 焦点）** 的菜单项。键盘分配到该窗格时，菜单项会显示勾号。勾选可将键盘移到所选窗格，取消勾选可清除焦点并保留登记。一个窗格可以同时勾选多个键盘。"
+
+msgid "Uncheck **Shell → Pair Programming** to clear all assignments and restore ordinary keyboard focus."
+msgstr "取消勾选 **Shell → Pair Programming（结对编程）** 即可清除所有分配并恢复普通的键盘焦点。"
+
+#: docs/silkie/window-actions.rst:39
+msgid "Each enrolled keyboard keeps its pane assignment, modifiers, and repeat state. Clicking another pane with the shared pointer leaves those assignments in place. Keyboard capture begins when you use **Assign Keyboard to Pane…** or click a pane with a paired full-screen pointer. While assigning or using assigned keyboards, input to Silkie's terminal panes comes from the enrolled keyboards. Typing pauses for hidden panes and while a native text field or another app has focus. Secure Keyboard Entry suspends capture. A keyboard with its focus cleared stays muted in terminal panes until you give it focus again or turn off Pair Programming. Closing a pane clears focus for its keyboards. Disconnecting a keyboard removes its menu entry."
+msgstr "每个已登记的键盘独立保留目标窗格、修饰键和重复按键状态。使用共享指针点击其他窗格时，这些分配会保持原样。使用 **Assign Keyboard to Pane…（将键盘分配给窗格）** 或用已配对的全屏指针点击窗格后，Silkie 开始捕获键盘输入。在分配或使用已分配键盘期间，Silkie 的终端窗格只接收已登记键盘的输入。目标窗格隐藏、原生文本输入框获得焦点或切换到其他应用时，输入会暂停。安全键盘输入也会暂停捕获。清除焦点后，键盘会暂停向终端窗格输入，直到重新获得焦点或关闭结对编程。关闭窗格会清除其键盘的焦点。断开键盘连接会移除对应的菜单项。"
+
+#: docs/silkie/window-actions.rst:46
+msgid "Runrist uses the first keyboard for its usual commands and prompts. Additional keyboards in that pane edit the visible document with their own carets and selections. Guests can type, delete, move with the arrow keys, and select with Shift and the arrow keys. Each person can use the full editor by opening a separate Runrist pane. Silkie uses the active macOS keyboard layout for shared typing. The shared input path supports layout dead keys, with input methods such as IMEs available through ordinary keyboard focus."
+msgstr "Runrist 使用第一个键盘处理普通命令和提示。同一窗格中的其他键盘可以用各自的光标和选区编辑可见文档。访客可以输入、删除、用方向键移动，也可以按住 Shift 再用方向键选择文本。每位使用者也可以打开独立的 Runrist 窗格来使用完整的编辑功能。共享输入使用 macOS 当前的键盘布局，并支持布局中的死键。输入法等功能可以在普通键盘焦点下使用。"
+
+msgid "Runrist is ready to receive participant input when you turn on Pair Programming in Silkie. The Shell menu controls the session for all panes."
+msgstr "在 Silkie 中开启结对编程后，Runrist 即可接收参与者的输入。Shell 菜单统一控制所有窗格的会话。"
+
+msgid "Input Trial and full-screen pointers"
+msgstr "输入试用与全屏指针"
+
+msgid "With Pair Programming on, open **Shell → Input Trial…** or press **Control-Option-Shift-I**. Press keys, move or click a mouse, or use a tablet pen. The panel shows the latest active device, highlights held keys on a keyboard diagram, and displays mouse motion, mouse buttons, and pen position and pressure."
+msgstr "开启结对编程后，选择 **Shell → Input Trial…（输入试用）** 或按 **Control-Option-Shift-I**。按键、移动或点击鼠标，或者使用数位笔，即可查看最近操作的设备。面板会在键盘示意图上高亮按住的键，并显示鼠标移动、鼠标按键以及笔的位置和压力。"
+
+msgid "Use either device picker with any mouse. On any keyboard, use **Left** and **Right** to choose a keyboard and **Up** and **Down** to choose a mouse. Choose **Pair** or press **Return** to match them. If the keyboard already has a mouse, the two mice exchange assignments. Choose **Unpair** or press **Delete** to clear the selected mouse's assignment. **Escape** closes the panel."
+msgstr "可以使用任意鼠标操作两个设备选择框。在任意键盘上，按 **左** 或 **右** 选择键盘，按 **上** 或 **下** 选择鼠标。选择 **Pair（配对）** 或按 **Return** 配对。如果所选键盘已经配对了鼠标，两只鼠标会交换各自的分配。选择 **Unpair（解除配对）** 或按 **Delete** 可清除所选鼠标的分配。按 **Escape** 关闭面板。"
+
+msgid "Select a device and check **Unused keyboard** or **Unused mouse** to exclude it from matching. **Option-K** and **Option-M** toggle these checkboxes. Marking a device unused clears its match and, for a keyboard, its pane focus. Clear the checkbox to make the device available for a new match. Both devices still respond in Input Trial. The panel shows how many keyboards and mice still need a match and confirms when every device in use has one."
+msgstr "选择设备后，勾选 **Unused keyboard（不使用此键盘）** 或 **Unused mouse（不使用此鼠标）**，即可将其从配对中排除。可用 **Option-K** 和 **Option-M** 切换勾选状态。标记为不使用时，设备的配对会解除；如果设备是键盘，也会清除其窗格焦点。取消勾选后，可以重新为设备配对。这两类设备仍会在输入试用中响应。面板会显示尚待配对的键盘和鼠标数量，并在所有使用中的设备都配对后给出提示。"
+
+msgid "Silkie uses the shared macOS pointer in windowed mode and while Input Trial is open. In full-screen Pair Programming, each relative HID mouse in use has its own pointer in the focused Silkie window. If no such mouse is in use, Silkie keeps the shared pointer. Clicking a pane with a paired pointer sets that keyboard's focus to the pane. The terminal mouse protocol carries one stream of mouse events, so the mouse holding a button owns its drag while the other pointers can still move. Tablet pens use their existing tablet input path."
+msgstr "在窗口模式下或打开输入试用面板时，Silkie 使用 macOS 的共享指针。全屏结对编程时，每只正在使用的相对定位 HID 鼠标在当前 Silkie 窗口中有独立指针。如果没有此类鼠标在使用，Silkie 会保留共享指针。通过已配对的指针点击某个窗格，会把对应键盘的焦点设置到该窗格。终端鼠标协议只传递一条鼠标事件流，因此按住按钮的鼠标会独占当前拖动操作，其他指针仍可移动。数位笔沿用现有的数位板输入方式。"
+
+#: docs/silkie/window-actions.rst:55
+msgid "Keyboard participant reports"
+msgstr "键盘参与者报告"
+
+#: docs/silkie/window-actions.rst:57
+msgid "With the ``keyboard-participants.1`` capability, a terminal program can subscribe to tagged input for its pane. It can read or set that subscription using ``OSC 777;keyboard-participants;v=1:op=mode ST`` with an optional ``:mode=0`` or ``:mode=1``. The terminal replies with the subscription state. A query with ``op=query:id=N`` returns ``op=cap:id=N:caps=1:mode=M`` on macOS."
+msgstr "终端程序可以通过 ``keyboard-participants.1`` 能力为自己的窗格订阅附带参与者标识符的输入。用 ``OSC 777;keyboard-participants;v=1:op=mode ST`` 查询或设置订阅，可追加 ``:mode=0`` 或 ``:mode=1``。终端会回复订阅状态。macOS 上的 ``op=query:id=N`` 查询会返回 ``op=cap:id=N:caps=1:mode=M``。"
+
+#: docs/silkie/window-actions.rst:64
+msgid "Subscribing to reports registers the program to receive input from keyboards the user assigns through Pair Programming. It sends ``op=reset`` followed by ``op=join:participant=N`` for the keyboards already assigned to the pane. A participant keeps the same session-local ID when reassigned, with ``op=leave`` sent to the old pane and ``op=join`` to the new pane. These reports carry no hardware identifiers. An event uses ``op=key:participant=N:data=BASE64``. The payload is one complete `kitty keyboard report <https://sw.kovidgoyal.net/kitty/keyboard-protocol/>`_ with event type, alternate keys, and associated text when available."
+msgstr "订阅报告后，程序便可接收使用者通过结对编程分配的键盘输入。终端先发送 ``op=reset``，再为已分配到窗格的各键盘发送 ``op=join:participant=N``。重新分配时，参与者在会话中的标识符不变，旧窗格收到 ``op=leave``，新窗格收到 ``op=join``。这些报告不包含硬件标识符。按键事件使用 ``op=key:participant=N:data=BASE64``。载荷为一条完整的 `kitty 键盘报告 <https://sw.kovidgoyal.net/kitty/keyboard-protocol/>`_，包含可用的事件类型、备用按键和关联文本。"
+
+#: docs/silkie/window-actions.rst:72
+msgid "Without reporting, each pane receives the ordinary terminal input it requested. The regular terminal focus reports continue to reflect window and pane focus. Use the participant reports to track the users assigned to a shared pane. See :doc:`extension-framing` for transport and reset rules."
+msgstr "关闭报告时，每个窗格接收其请求的普通终端输入。常规终端焦点报告仍表示窗口和窗格的焦点。共享窗格中的程序可以通过参与者报告追踪已分配的使用者。传输和重置规则见 :doc:`extension-framing`。"
+
+#: docs/silkie/window-actions.rst:24
 msgid "Kill an unresponsive window"
 msgstr "终止无响应的窗口"
 
@@ -35,8 +110,8 @@ msgid ""
 msgstr "Silkie 添加了 ``kill_window`` 操作。它向前台进程组和 shell 发送 ``SIGKILL``，然后关闭当前终端窗口。程序不再响应时可使用此操作；被终止的程序无法保存状态。"
 
 #: docs/silkie/window-actions.rst:11
-msgid "To bind the action in ``kitty.conf``::"
-msgstr "在 ``kitty.conf`` 中绑定该操作：::"
+msgid "To bind the action in ``silkie.conf``::"
+msgstr "在 ``silkie.conf`` 中绑定该操作::"
 
 #: docs/silkie/window-actions.rst:15
 msgid ""
@@ -47,3 +122,27 @@ msgstr ""
 "macOS 的 Shell 菜单还提供 **Kill Window（终止窗口）**。映射语法和继承的操作见 `kitty 按键映射文档 "
 "<https://sw.kovidgoyal.net/kitty/mapping/>`_。"
 
+
+#: docs/silkie/window-actions.rst:27
+msgid "Upgrade a running Silkie instance"
+msgstr "升级正在运行的 Silkie 实例"
+
+#: docs/silkie/window-actions.rst:29
+msgid "Install a compatible Silkie build, then run this from a pane in the instance you want to upgrade, with remote control enabled::"
+msgstr "安装兼容的 Silkie 版本，启用远程控制，然后在要升级的实例中打开一个窗格并运行::"
+
+#: docs/silkie/window-actions.rst:34
+msgid "Silkie loads the executable at its launcher's current path. To use a different build, supply its executable path as part of the action::"
+msgstr "Silkie 会从当前启动器路径加载可执行文件。要使用其他版本，请在操作中指定其可执行文件路径::"
+
+#: docs/silkie/window-actions.rst:39
+msgid "You can also bind the action in ``silkie.conf`` and use it with remote control disabled::"
+msgstr "也可以在 ``silkie.conf`` 中为此操作设置快捷键，无需启用远程控制::"
+
+#: docs/silkie/window-actions.rst:44
+msgid "The process keeps its PID and PTY connections. Running shells, SSH sessions, and full-screen applications stay connected as Silkie recreates its desktop windows. Tabs, splits, both screen buffers, and scrollback are restored. The replacement build must support the same checkpoint format. Silkie keeps the current instance running if it cannot prepare the handoff or execute the new binary. Clear displayed terminal graphics and finish pending interactive operations before upgrading."
+msgstr "升级会保留进程 PID 和 PTY 连接。Silkie 重新创建桌面窗口时，正在运行的 shell、SSH 会话及全屏应用会保持连接。升级后将恢复标签页、拆分布局、两个屏幕缓冲区和回滚历史。替换版本必须支持同一检查点格式。如果无法准备交接或执行新程序，Silkie 会让当前实例继续运行。升级前请清除终端中显示的图形，并完成正在进行的交互操作。"
+
+#: docs/silkie/window-actions.rst:52
+msgid "For remote-control setup, see `kitty's remote control manual <https://sw.kovidgoyal.net/kitty/remote-control/>`_."
+msgstr "有关远程控制的设置，请参阅 `kitty 的远程控制手册 <https://sw.kovidgoyal.net/kitty/remote-control/>`_。"

@@ -283,6 +283,8 @@
 <li class="toctree-l2"><a class="reference internal" href="pointer-image-protocol.html">图像指针扩展</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ink-protocol.html">终端侧墨迹</a></li>
 <li class="toctree-l2"><a class="reference internal" href="notification-routing.html">Desktop notification routing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="selection-protocol.html">Application selection protocol</a></li>
+<li class="toctree-l2"><a class="reference internal" href="application-actions-protocol.html">Application commands</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ssh-agent-protocol.html">SSH agent transport</a></li>
 <li class="toctree-l2"><a class="reference internal" href="accessibility.html">无障碍功能</a></li>
 <li class="toctree-l2"><a class="reference internal" href="vector-protocol.html">矢量图像</a></li>
@@ -425,14 +427,45 @@
 <p>通过 <a class="reference internal" href="capabilities-protocol.html"><span class="doc">扩展能力协议</span></a> 中的 <code class="docutils literal notranslate"><span class="pre">flow.1</span></code> 条目探测支持情况。帧格式遵循 <a class="reference internal" href="extension-framing.html"><span class="doc">OSC 777 扩展封装</span></a>。默认设置为 <code class="docutils literal notranslate"><span class="pre">inline=right</span></code>、<code class="docutils literal notranslate"><span class="pre">line=down</span></code>、<code class="docutils literal notranslate"><span class="pre">next=auto</span></code>。</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">op=set:inline=DIRECTION:line=DIRECTION</span></code> 设置两个书写轴，方向必须相互垂直。</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">op=reading:next=DIRECTION</span></code> 设置后续写入字符的朗读提示。</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">op=query:id=N</span></code> 返回当前设置。两种设置命令也可携带请求 ID，以获取设置结果。</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">op=reading:next=TARGET</span></code> sets the successor for each subsequent write.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">op=link:x=X:y=Y:next=TARGET</span></code> sets the successor on an existing leading cell.
+Both operations accept the same target forms and can be mixed in one chain.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">op=query:id=N</span></code> returns the current settings. Each setter also accepts
+an optional request ID and replies with the resulting settings.</p></li>
 </ul>
 <p>状态回复格式如下:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">&lt;</span><span class="n">OSC</span><span class="o">&gt;</span> <span class="mi">777</span> <span class="p">;</span> <span class="n">flow</span> <span class="p">;</span> <span class="n">v</span><span class="o">=</span><span class="mi">1</span><span class="p">:</span><span class="n">op</span><span class="o">=</span><span class="n">state</span><span class="p">:</span><span class="nb">id</span><span class="o">=</span><span class="mi">42</span><span class="p">:</span><span class="n">inline</span><span class="o">=</span><span class="n">down</span><span class="p">:</span><span class="n">line</span><span class="o">=</span><span class="n">left</span><span class="p">:</span><span class="nb">next</span><span class="o">=</span><span class="n">auto</span> <span class="o">&lt;</span><span class="n">ST</span><span class="o">&gt;</span>
 </pre></div>
 </div>
 <p>硬重置、通用扩展重置或 shell 集成的提示符标记都会恢复配置文件中的书写方向，并启用自动朗读顺序。现有字符保留各自的朗读提示，直至被覆盖或擦除。</p>
+</section>
+<section id="addressing-the-next-glyph">
+<h2>Addressing the next glyph<a class="headerlink" href="#addressing-the-next-glyph" title="链接到此标题。">¶</a></h2>
+<p>Write a native character and then attach a successor directly to its leading
+cell with <code class="docutils literal notranslate"><span class="pre">op=link</span></code>. The source and absolute target are zero-based logical
+pane columns and rows.
+This one-shot operation leaves the cursor and active writing hint alone.</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span class="nb">printf</span><span class="w"> </span><span class="s1">'\033]777;flow;v=1:op=link:x=9:y=1:next=absolute:next_x=2:next_y=5:break=1\033\\'</span>
+</pre></div>
+</div>
+<p>Use <code class="docutils literal notranslate"><span class="pre">next=relative</span></code> for a signed physical displacement in cells, with
+positive x to the right and positive y down. For both operations,
+<code class="docutils literal notranslate"><span class="pre">next=relative:next_x=-1:next_y=0</span></code> is exactly <code class="docutils literal notranslate"><span class="pre">next=left</span></code>, in every
+pane orientation. Both forms step past the source glyph's continuation cells.
+Longer displacements are measured from the leading cell. A relative target
+travels with the source when it scrolls. For example:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">printf</span> <span class="s1">'</span><span class="se">\033</span><span class="s1">]777;flow;v=1:op=reading:next=relative:next_x=-1:next_y=0</span><span class="se">\033\\</span><span class="s1">A'</span>
+<span class="n">printf</span> <span class="s1">'</span><span class="se">\033</span><span class="s1">]777;flow;v=1:op=reading:next=absolute:next_x=4:next_y=2</span><span class="se">\033\\</span><span class="s1">B'</span>
+<span class="n">printf</span> <span class="s1">'</span><span class="se">\033</span><span class="s1">]777;flow;v=1:op=reading:next=auto</span><span class="se">\033\\</span><span class="s1">'</span>
+</pre></div>
+</div>
+<p>A state reply includes the active target and its optional line break.
+Unit displacements are reported by direction name. An absolute address
+refers to the current screen grid. The optional <code class="docutils literal notranslate"><span class="pre">break=1</span></code> inserts a line
+separator before the target in accessible text. Omit it for a soft wrap.
+A target can be a wide character's continuation or a cell containing graphic
+glyphs. Overwriting the source replaces its link. Missing or off-screen
+targets end the chain. A link to a previously visited glyph ends the read.</p>
 </section>
 </section>
 
@@ -494,6 +527,7 @@
 <li><a class="reference internal" href="#coordinates">坐标</a></li>
 <li><a class="reference internal" href="#reading-order">朗读顺序</a></li>
 <li><a class="reference internal" href="#protocol">协议</a></li>
+<li><a class="reference internal" href="#addressing-the-next-glyph">Addressing the next glyph</a></li>
 </ul>
 </li>
 </ul>

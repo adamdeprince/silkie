@@ -25,12 +25,12 @@ msgstr "Silkie 与 kitty 游戏"
 
 #: docs/silkie/games.rst:10
 msgid ""
-"Play all five games in the website's Linux terminal, or run them in native Silkie and kitty "
+"Play these games in the website's Linux terminal, or run them in native Silkie and kitty "
 "terminals. Each browser link opens a terminal filling its own window and starts the game "
 "automatically. Use **Fullscreen** to hide the browser controls. Each game keeps its own files and"
 " saves in this browser's local storage; reopening its link returns to the running window."
 msgstr ""
-"在网站的 Linux 终端中试玩全部五款游戏，或在原生 Silkie 和 kitty 终端中运行。每个浏览器链接都会在独立窗口中打开终端，并自动启动游戏。使用 **全屏** "
+"在网站的 Linux 终端中试玩这些游戏，或在原生 Silkie 和 kitty 终端中运行。每个浏览器链接都会在独立窗口中打开终端，并自动启动游戏。使用 **全屏** "
 "隐藏浏览器控件。各游戏的文件和存档分别保存在浏览器本地存储中；再次打开链接会返回已有窗口。"
 
 #: docs/silkie/games.rst:16
@@ -355,3 +355,13 @@ msgstr ""
 "在 ``ground-stop`` 检出目录中运行 ``cargo install --path .`` 构建，再运行 ``ground-stop``。Silkie "
 "以保留式矢量图形绘制雷达；普通 kitty 则以像素接收同样的雷达画面。参阅 `Ground Stop 源码与手册 <https://github.com/adamdeprince"
 "/ground-stop>`_。"
+
+msgid "Join a shared Thanksgiving farm in Montpelier, Vermont. Survive as poultry or slip away with supplies as a raccoon. Browser and terminal players share the same farm."
+msgstr "加入佛蒙特州蒙彼利埃的感恩节农场。扮演家禽努力活下去，或化身浣熊偷偷带走物资。浏览器和终端玩家共享同一个农场。"
+
+msgid "`Play in your browser <https://gobble.goblinreactor.com/>`_ or `download the terminal game <https://gobble.goblinreactor.com/terminal/>`_. You can also `play in Silkie's Linux shell <browser-demo.html?game=gobble-protocol>`_ or type ``gobble-protocol`` at the homepage prompt. The standard Silkie Linux installer includes the game. Run ``gobble-native`` from Silkie or kitty."
+msgstr "`在浏览器中游玩 <https://gobble.goblinreactor.com/>`_，或 `下载终端版 <https://gobble.goblinreactor.com/terminal/>`_。 也可以`在 Silkie 的 Linux shell 中游玩 <browser-demo.html?game=gobble-protocol>`_，或在首页的命令提示符下输入 ``gobble-protocol``。Silkie 的标准 Linux 安装脚本包含本游戏。在 Silkie 或 kitty 中运行 ``gobble-native`` 即可开始。"
+
+#: docs/silkie/games.rst:33
+msgid "`Play in your browser <https://gobble.goblinreactor.com/>`_ or `download the terminal game <https://gobble.goblinreactor.com/terminal/>`_. You can also `play in Silkie's Linux shell <browser-demo.html?game=gobble-protocol>`_ or type ``gobble-protocol`` at the homepage prompt. Silkie's Linux website installer also attempts to install the separate Gobble Protocol package. Run ``gobble-native`` from Silkie or kitty."
+msgstr "`在浏览器中游玩 <https://gobble.goblinreactor.com/>`_ 或 `下载终端游戏 <https://gobble.goblinreactor.com/terminal/>`_。你也可以 `在 Silkie 的 Linux shell 中游玩 <browser-demo.html?game=gobble-protocol>`_，或在首页提示符输入 ``gobble-protocol``。Silkie 网站的 Linux 安装脚本还会尝试安装单独的 Gobble Protocol 软件包。可在 Silkie 或 kitty 中运行 ``gobble-native``。"

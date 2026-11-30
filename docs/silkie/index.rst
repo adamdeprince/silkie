@@ -35,7 +35,19 @@ A terminal for richer interaction.
       Open source · Main branch: `silkie
       <https://github.com/adamdeprince/silkie/tree/silkie>`_
 
-.. include:: _includes/browser-terminal.rst
+.. container:: home-demo
+
+   .. include:: _includes/browser-terminal.rst
+
+   .. container:: recent-changes
+
+      .. raw:: html
+
+         <h2 id="recent-changes">Recent changes</h2>
+
+      * :doc:`Vertical writing <flow-protocol>` — Change a pane’s writing direction and keep text upright.
+      * `Screen reader order <flow-protocol.html#reading-order>`_ — Guide VoiceOver and Orca character by character.
+      * `Terminal speech <accessibility.html#speech-over-the-terminal>`_ — Queue speech with voice settings for each utterance.
 
 .. container:: lineage
 
@@ -64,89 +76,145 @@ A terminal for richer interaction.
       The text stream and VT/xterm-style control sequences that kitty extends.
       :ref:`Read the underlying references <terminal-foundations>`.
 
+.. _features:
+
 Features
-----------
+--------
 
-Silkie adds protocols that applications can discover and use as needed.
-Support depends on the operating system, input device, display, and compositor;
-each specification describes its capabilities and limits.
+Silkie extends kitty with the desktop features, tools, and terminal protocols
+below. Applications can :doc:`query extension support <capabilities-protocol>` at
+runtime. Support can depend on the operating system, compositor, display, and
+input device. See the `kitty manual <https://sw.kovidgoyal.net/kitty/>`__ for
+inherited behavior.
 
-Fonts and typography
-~~~~~~~~~~~~~~~~~~~~~
+Windows, tabs, and scrollback
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Mix Iosevka's sans-serif and slab-serif faces, select weights from Thin to
-Heavy, and control slant in either direction. Regional CJK font preferences
-preserve character widths and the terminal grid. Font files are installed
-separately; see :doc:`font-protocol` for configuration and escape sequences.
+* **Live upgrades** replace Silkie in place while keeping shells, SSH
+  sessions, pane layouts, and scrollback. See :ref:`live-upgrade`.
+* **Native tabs, menus, and Settings** use AppKit on macOS and GTK on Linux.
+  Open named profiles with their own appearance, shell, directory, and
+  environment, and adjust scrollback and contrast from tab settings. See
+  `native windows and profiles
+  <https://github.com/adamdeprince/silkie/blob/silkie/docs/native-ui.rst>`_.
+* **Pane actions** split the focused pane below or to the right while
+  preserving its neighbors. Silkie also provides a command to kill an
+  unresponsive pane and its foreground process group. See :doc:`window-actions`.
+* **Search and scrollback** include native incremental Find with Unicode and
+  regular-expression matching, plus unlimited scrollback by default with
+  background zstd compression. See :ref:`find-in-terminal` and
+  :opt:`scrollback_compression`.
 
-Pen, touch, and gestures
-~~~~~~~~~~~~~~~~~~~~~~~~
-
-Give applications pressure and tilt information, touch contacts, smooth
-scrolling, and gesture events. Inspect what a device reports with the
-:doc:`show_pointer kitten <show-pointer>`.
-
-:doc:`Tablet input <tablet-protocol>` · :doc:`Scrolling <scroll-protocol>` ·
-:doc:`Gestures <gesture-protocol>` · :doc:`Haptics <haptic-protocol>`
-
-Vector graphics and ink
+Input and collaboration
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-Send paths, styled text and scenes for the terminal to render at the displayed
-size, with session fonts, text measurement, nested window clips and HDR color.
-Let the terminal draw pen strokes as input arrives, without waiting for
-each sample to make a round trip to the application.
-Transmit :ref:`SVG documents <svg_graphics>` through the graphics protocol
-and let Silkie render them at the displayed size.
+* **Pair Programming on macOS** assigns physical keyboards to panes and
+  lets applications identify participants. Input Trial identifies and pairs
+  devices, and paired mice can focus panes with independent full-screen
+  pointers. See :ref:`share-a-mac-with-multiple-keyboards`.
+* **Tablet and touch input** reports available pressure, tilt, simultaneous
+  contacts, and tablet controls. Applications can also use timestamped
+  :doc:`scroll deltas <scroll-protocol>`, :doc:`gesture reports <gesture-protocol>`,
+  and :doc:`haptic feedback <haptic-protocol>`. See :doc:`tablet-protocol`.
+* **Image pointers** let applications use a graphics image as a custom
+  pointer with a chosen hotspot. See :doc:`pointer-image-protocol`.
+* **Mac keyboard mappings** distinguish number-row keys from keypad keys,
+  including keypad Clear, and can request delivery of reserved shortcuts
+  with ``--grab-keyboard``. See :doc:`configuration`.
 
-:doc:`Vector images <vector-protocol>` · :doc:`Terminal-side ink <ink-protocol>` ·
-:doc:`GPU surfaces <gpu-surface-protocol>`
+Text and typography
+~~~~~~~~~~~~~~~~~~~
 
-Send one-, two-, four-, or eight-bit grayscale pixels and RGB565 without
-requiring compression; :doc:`packed-image-protocol` describes the compact
-wire encodings, independent of the display's color model.
-:doc:`palette-image-protocol` adds images of one- to eight-bit indices into a
-palette of RGBA colors that can be replaced without resending the pixels. Send
-16-bit gray, RGB10A2 and 16-bit RGBA at their full precision, encoded with
-sRGB, linear, PQ or HLG, so that HDR10 frames go to the GPU as they are; see
-:doc:`precision-image-protocol`. Images of any size are drawn, from tiles when they
-are larger than a GPU texture, with mipmaps when shown smaller than they are,
-and stay without a storage quota; see :doc:`image-tiling`.
+* **Font roles** let applications select a family, weight, italic style, and slant
+  in terminal text. Silkie defaults to Iosevka Extended and supports regional
+  CJK font choices while preserving the grid. See :doc:`font-protocol`.
+* **Writing directions** let applications choose separate inline and line
+  axes, including upright vertical writing. Cursor movement, wrapping,
+  selection, images, and pointer coordinates follow the logical grid. See
+  :doc:`flow-protocol`.
 
-Accessibility
-~~~~~~~~~~~~~
+Accessibility and application controls
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Magnify and pan the active pane while keeping the same terminal grid.
-Silkie redraws text and vector graphics at the selected scale.
-Review the descriptions of charts, diagrams, and other images in the active
-pane with a keyboard or screen reader. Programs can describe each placement
-and identify decorative artwork. See :doc:`accessibility`.
+* **Pane magnification** lets you pan and zoom without changing the terminal grid.
+  Text and vector graphics are redrawn at the chosen scale. See :doc:`accessibility`.
+* **Screen reader navigation** exposes panes to VoiceOver and Orca. An
+  application can label text and images, link text cells and graphic glyphs
+  into a reading order, or expose separate editor views with their own
+  focus, caret, selection, and glyph geometry. Users can also review image
+  descriptions from the keyboard. See :doc:`accessibility` and :doc:`flow-protocol`.
+* **Announcements and speech** let applications send screen reader
+  announcements or queue synthesized speech with voice, language, rate, and
+  pitch settings. See :doc:`accessibility`.
+* **Native Copy, Cut, and Select All** work with selections managed by the
+  application, including text drawn as graphics. Applications can also
+  handle native Find, Find and Replace, Undo, Redo, Open, Save, and Print.
+  See :doc:`selection-protocol` and :doc:`application-actions-protocol`.
 
-Find in terminal output
+Graphics and ink
+~~~~~~~~~~~~~~~~
+
+* **Retained vector graphics** support paths, gradients, styled text, text
+  measurement, nested clips, and incremental scene edits. Silkie renders
+  retained scenes and static SVG at the displayed size. See
+  :doc:`vector-protocol` and :ref:`SVG transmission <svg_graphics>`.
+* **Terminal-side ink** draws pressure-sensitive strokes as input arrives.
+  Programs can accept the strokes into a retained scene. See :doc:`ink-protocol`.
+* **Raster image formats** include packed grayscale and RGB565,
+  replaceable RGBA palettes, and high-precision gray and color with sRGB,
+  linear, PQ, or HLG transfer functions. See :doc:`packed-image-protocol`,
+  :doc:`palette-image-protocol`, and :doc:`precision-image-protocol`.
+* **Large images** use tiles beyond the GPU texture size, mipmaps when
+  scaled down, and no fixed image storage quota. See :doc:`image-tiling`.
+* **GPU surface sharing** accepts IOSurface on macOS and DMA-BUF on Linux,
+  with zero-copy import where supported. See :doc:`gpu-surface-protocol`.
+
+Color and displays
+~~~~~~~~~~~~~~~~~~
+
+* **HDR and wide gamut** support brightness above SDR white, wide-gamut
+  text and graphics, and 16-bit-per-channel text colors. Background alpha
+  can vary by cell. See :doc:`hdr-protocol`, :doc:`wide-gamut-protocol`,
+  :doc:`deep-color-protocol`, and :doc:`cell-alpha-protocol`.
+* **E-paper and grayscale** settings follow the display a window is on.
+  Silkie can reduce updates and animation on e-paper and use grayscale output.
+  Minimum text contrast can also be set per pane. See :doc:`configuration`.
+* **Monitor information** reports display size, scale, refresh, color model,
+  channel precision, and HDR headroom as available. Programs can subscribe
+  to changes. See :doc:`display-protocol`.
+* **Spatial display on macOS** adds per-glyph and image depth, red/blue
+  stereo, and experimental side-by-side output and XREAL tracking. See
+  :doc:`spatial-protocol`.
+
+Application integration
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-Search the active pane and its compressed scrollback with **Edit → Find**.
-Silkie highlights matches as you type. See :ref:`find-in-terminal` for
-shortcuts and settings.
+* **Input latency and frame feedback** let applications request lower-latency
+  input delivery and track presentation of their own frames. See
+  :doc:`latency-protocol` and :doc:`frame-protocol`.
+* **Notification return paths** let a click restore the originating pane
+  through nested multiplexers. Silkie also handles additional ConEmu OSC 9
+  subcommands. See :doc:`notification-routing`.
+* **Program status** reports from OSC 7501 can show progress, completion, a
+  blocked task, or failure in native tab badges and on the macOS Dock icon.
+  See the `program status documentation
+  <https://github.com/adamdeprince/silkie/blob/silkie/docs/misc-protocol.rst#reporting-the-status-of-a-program>`_.
+* **SSH agent transport** lets Odin Seat or Skiff keep a stable agent socket
+  while the provider follows the attached terminal. See :doc:`ssh-agent-protocol`.
+* **Protocol discovery and input limits** cover the OSC 777 extensions,
+  supported graphics formats, common reset and framing rules, and optional
+  size or rendering limits. See :doc:`capabilities-protocol`,
+  :doc:`extension-framing`, and :doc:`configuration`.
 
-Color beyond ordinary SDR
-~~~~~~~~~~~~~~~~~~~~~~~~~
+Configuration and tools
+~~~~~~~~~~~~~~~~~~~~~~~
 
-Use wider color spaces, request brightness above SDR white on supported
-displays, and give text colors with sixteen bits per channel. Query the
-available headroom and control transparency at the cell level.
-
-:doc:`HDR <hdr-protocol>` · :doc:`Wide gamut <wide-gamut-protocol>` ·
-:doc:`Deep colors <deep-color-protocol>` · :doc:`Cell alpha <cell-alpha-protocol>`
-
-Display and presentation feedback
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-Learn about the display, receive input timing information, and track when a
-frame is presented. Use those reports to coordinate drawing with the terminal.
-
-:doc:`Display information <display-protocol>` · :doc:`Latency <latency-protocol>` ·
-:doc:`Frame presentation <frame-protocol>`
+* **Input and monitor inspection** includes the :doc:`show_pointer kitten
+  <show-pointer>` for live input reports and a monitor identifier tool for
+  matching displays in :doc:`configuration`.
+* **Separate configuration** uses ``silkie.conf`` and Silkie-specific
+  environment variables, so Silkie can run alongside kitty. See
+  :doc:`configuration` and :doc:`environment`.
 
 Games
 -------
@@ -160,6 +228,10 @@ All five run in the browser's Linux terminal and support native Silkie
 and kitty terminals.
 
 :doc:`Play the games, watch gameplay, and find installation instructions <games>`.
+
+**Gobble Protocol** is a multiplayer Thanksgiving game on one shared farm.
+`Play in your browser <https://gobble.goblinreactor.com/>`_ or
+`get the terminal game <https://gobble.goblinreactor.com/terminal/>`_.
 
 Install
 ---------

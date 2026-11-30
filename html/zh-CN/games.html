@@ -283,6 +283,8 @@
 <li class="toctree-l2"><a class="reference internal" href="pointer-image-protocol.html">图像指针扩展</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ink-protocol.html">终端侧墨迹</a></li>
 <li class="toctree-l2"><a class="reference internal" href="notification-routing.html">Desktop notification routing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="selection-protocol.html">Application selection protocol</a></li>
+<li class="toctree-l2"><a class="reference internal" href="application-actions-protocol.html">Application commands</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ssh-agent-protocol.html">SSH agent transport</a></li>
 <li class="toctree-l2"><a class="reference internal" href="accessibility.html">无障碍功能</a></li>
 <li class="toctree-l2"><a class="reference internal" href="vector-protocol.html">矢量图像</a></li>
@@ -340,14 +342,19 @@
         <article role="main" id="furo-main-content">
           <section id="games-for-silkie-and-kitty">
 <h1>Silkie 与 kitty 游戏<a class="headerlink" href="#games-for-silkie-and-kitty" title="链接到此标题。">¶</a></h1>
-<p>在网站的 Linux 终端中试玩全部五款游戏，或在原生 Silkie 和 kitty 终端中运行。每个浏览器链接都会在独立窗口中打开终端，并自动启动游戏。使用 <strong>全屏</strong> 隐藏浏览器控件。各游戏的文件和存档分别保存在浏览器本地存储中；再次打开链接会返回已有窗口。</p>
+<p>在网站的 Linux 终端中试玩这些游戏，或在原生 Silkie 和 kitty 终端中运行。每个浏览器链接都会在独立窗口中打开终端，并自动启动游戏。使用 <strong>全屏</strong> 隐藏浏览器控件。各游戏的文件和存档分别保存在浏览器本地存储中；再次打开链接会返回已有窗口。</p>
 <ul>
 <li><a href="browser-demo.html?game=presidential" target="silkie-presidential">全屏游玩 Presidential</a></li>
 <li><a href="browser-demo.html?game=silkie-loophole" target="silkie-silkie-loophole">全屏游玩 Silkie Loophole</a></li>
 <li><a href="browser-demo.html?game=ground-stop" target="silkie-ground-stop">全屏游玩 Ground Stop</a></li>
 <li><a href="browser-demo.html?game=silkie-sprint" target="silkie-silkie-sprint">全屏游玩 Silkie Sprint</a></li>
 <li><a href="browser-demo.html?game=silkie-scramble" target="silkie-silkie-scramble">全屏游玩 Silkie Scramble</a></li>
-</ul><section id="presidential">
+</ul><section id="gobble-protocol">
+<h2>Gobble Protocol<a class="headerlink" href="#gobble-protocol" title="链接到此标题。">¶</a></h2>
+<p>加入佛蒙特州蒙彼利埃的感恩节农场。扮演家禽努力活下去，或化身浣熊偷偷带走物资。浏览器和终端玩家共享同一个农场。</p>
+<p><a class="reference external" href="https://gobble.goblinreactor.com/">在浏览器中游玩</a> 或 <a class="reference external" href="https://gobble.goblinreactor.com/terminal/">下载终端游戏</a>。你也可以 <a class="reference external" href="browser-demo.html?game=gobble-protocol">在 Silkie 的 Linux shell 中游玩</a>，或在首页提示符输入 <code class="docutils literal notranslate"><span class="pre">gobble-protocol</span></code>。Silkie 网站的 Linux 安装脚本还会尝试安装单独的 Gobble Protocol 软件包。可在 Silkie 或 kitty 中运行 <code class="docutils literal notranslate"><span class="pre">gobble-native</span></code>。</p>
+</section>
+<section id="presidential">
 <h2>Presidential<a class="headerlink" href="#presidential" title="链接到此标题。">¶</a></h2>
 <p>你是美国总统。在全球经济模拟中阅读每日简报、起草命令，再按 GO 推进一天。探索贸易、金融、政府、外交以及政策的影响。用 F1–F9 切换面板，B 查看简报，? 查看帮助。竞选进度会在每天结束后和退出时保存。</p>
 <p>在 <code class="docutils literal notranslate"><span class="pre">presidential</span></code> 检出目录中运行 <code class="docutils literal notranslate"><span class="pre">cargo</span> <span class="pre">install</span> <span class="pre">--path</span> <span class="pre">crates/terminal-ui</span></code> 构建，再运行 <code class="docutils literal notranslate"><span class="pre">presidential</span></code>。经济数据和世界地图已内嵌，游戏可离线运行。参阅 <a class="reference external" href="https://github.com/adamdeprince/presidential">Presidential 源码</a>。</p>
@@ -467,6 +474,7 @@
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">Silkie 与 kitty 游戏</a><ul>
+<li><a class="reference internal" href="#gobble-protocol">Gobble Protocol</a></li>
 <li><a class="reference internal" href="#presidential">Presidential</a></li>
 <li><a class="reference internal" href="#silkie-loophole">Silkie Loophole</a></li>
 <li><a class="reference internal" href="#ground-stop">Ground Stop</a></li>

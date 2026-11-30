@@ -22,6 +22,7 @@ functional_key_name_aliases: dict[str, str] = {
     'DEL': 'DELETE',
     'KP_PLUS': 'KP_ADD',
     'KP_MINUS': 'KP_SUBTRACT',
+    'KP_CLEAR': 'NUM_LOCK',
 }
 
 

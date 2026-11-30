@@ -10,6 +10,8 @@
     ],
     "sources": [
       "cocoa_init.m",
+      "cocoa_keyboard_devices.m",
+      "cocoa_pairing.m",
       "cocoa_joystick.m",
       "cocoa_monitor.m",
       "cocoa_window.m",

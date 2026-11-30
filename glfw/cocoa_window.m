@@ -593,6 +593,11 @@ translateFlags(NSUInteger flags) {
     return mods;
 }
 
+int
+_glfwCocoaTranslateModifierFlags(NSUInteger flags) {
+    return translateFlags(flags);
+}
+
 // The time the system generated an event, as monotonic() time. Event
 // timestamps are on the clock of systemUptime. Its offset from monotonic() is
 // measured once and kept while it stays right to within a millisecond, so that
@@ -1013,10 +1018,12 @@ static void flush_focus_loss_text(_GLFWwindow *window);
     // macOS will send a delayed event to update the cursor to arrow after switching desktops.
     // So we need to delay and update the cursor once after that.
     [self performSelector:@selector(request_delayed_cursor_update:) withObject:nil afterDelay:0.3];
+    _glfwCocoaUpdatePairPointers();
 }
 
 - (void)windowDidResignKey:(NSNotification *)notification {
     (void)notification;
+    _glfwCocoaSuspendPairPointerWindow(window);
     if (window->monitor && window->autoIconify) _glfwPlatformIconifyWindow(window);
     showCursor(window);
 
@@ -1055,11 +1062,13 @@ static void flush_focus_loss_text(_GLFWwindow *window);
     (void)notification;
     if (window) window->ns.in_fullscreen_transition = false;
     [self performSelector:@selector(request_delayed_cursor_update:) withObject:nil afterDelay:0.3];
+    _glfwCocoaUpdatePairPointers();
 }
 
 - (void)windowWillExitFullScreen:(NSNotification *)notification {
     (void)notification;
     if (window) window->ns.in_fullscreen_transition = true;
+    _glfwCocoaSuspendPairPointerWindow(window);
 }
 
 - (void)windowDidExitFullScreen:(NSNotification *)notification {
@@ -1185,6 +1194,29 @@ static void flush_focus_loss_text(_GLFWwindow *window);
 @end
 
 @implementation GLFWContentView
+
+- (BOOL)respondsToSelector:(SEL)selector {
+    GLFWEditAction action = GLFW_EDIT_NONE;
+    if (selector == @selector(cut:)) action = GLFW_EDIT_CUT;
+    else if (selector == @selector(selectAll:)) action = GLFW_EDIT_SELECT_ALL;
+    if (action != GLFW_EDIT_NONE) {
+        return window && window->ns.editActionCallback && self.window.firstResponder == self &&
+            window->ns.editActionCallback((GLFWwindow *)window, action, false);
+    }
+    return [super respondsToSelector:selector];
+}
+
+- (void)cut:(id)sender {
+    (void)sender;
+    if (window && window->ns.editActionCallback)
+        window->ns.editActionCallback((GLFWwindow *)window, GLFW_EDIT_CUT, true);
+}
+
+- (void)selectAll:(id)sender {
+    (void)sender;
+    if (window && window->ns.editActionCallback)
+        window->ns.editActionCallback((GLFWwindow *)window, GLFW_EDIT_SELECT_ALL, true);
+}
 
 - (instancetype)initWithGlfwWindow:(_GLFWwindow *)initWindow {
     self = [super init];
@@ -1507,7 +1539,9 @@ static void
 add_alternate_keys(GLFWkeyevent *ev, NSEvent *event) {
     ev->alternate_key = translateKey(ev->native_key, false);
     if (!alternate_key_is_ok(ev->key, ev->alternate_key)) ev->alternate_key = 0;
-    if (ev->mods & GLFW_MOD_SHIFT) {
+    // Cocoa reports the same printable character for the keypad and the main
+    // keyboard. Keep shifted shortcut fallback from erasing that distinction.
+    if ((ev->mods & GLFW_MOD_SHIFT) && !(GLFW_FKEY_KP_0 <= ev->key && ev->key <= GLFW_FKEY_KP_EQUAL)) {
         NSString *ci = [event charactersIgnoringModifiers];
         if (ci) {
             unsigned sz = [ci length];
@@ -1525,6 +1559,52 @@ add_alternate_keys(GLFWkeyevent *ev, NSEvent *event) {
 static bool
 is_ascii_control_char(char x) {
     return x == 0 || (1 <= x && x <= 31) || x == 127;
+}
+
+void
+_glfwCocoaTranslateKeyboardDeviceKey(
+    uint16_t vk, unsigned long flags, UInt32 *dead_key_state, int action,
+    uint64_t target, uint64_t participant, GLFWkeyboarddevicefun callback) {
+    const int mods = _glfwApplyModifierRemap(translateFlags(flags));
+    flags = remap_cocoa_flags(flags);
+    GLFWkeyevent event = {
+        .key = translateKey(vk, true), .native_key = vk, .native_key_id = vk,
+        .mods = mods, .action = action,
+    };
+    event.alternate_key = translateKey(vk, false);
+    if (!alternate_key_is_ok(event.key, event.alternate_key)) event.alternate_key = 0;
+    const UniChar *chars;
+    UniCharCount count = 0;
+    if ((event.mods & GLFW_MOD_SHIFT) && !(GLFW_FKEY_KP_0 <= event.key && event.key <= GLFW_FKEY_KP_EQUAL)) {
+        UInt32 state = 0;
+        if (translate_keystroke(vk, kUCKeyActionDisplay, shiftKey >> 8, kUCKeyTranslateNoDeadKeysMask, &state, &count, &chars) == noErr) {
+            const uint32_t shifted = get_first_codepoint(chars, count);
+            if (alternate_key_is_ok(event.key, shifted)) event.shifted_key = shifted;
+        }
+    }
+    NSString *text = nil;
+    bool process_text = action != GLFW_RELEASE && !(mods & (GLFW_MOD_CONTROL | GLFW_MOD_SUPER | GLFW_MOD_HYPER | GLFW_MOD_META));
+    if (process_text && (mods & GLFW_MOD_ALT)) {
+        NSWindow *key_window = NSApp.keyWindow;
+        for (_GLFWwindow *w = _glfw.windowListHead; w; w = w->next) {
+            if (w->ns.object != key_window) continue;
+            if (w->ns.textInputFilterCallback) process_text = w->ns.textInputFilterCallback(event.key, mods, vk, flags) != 1;
+            break;
+        }
+    }
+    if (process_text) {
+        const UInt32 carbon_mods = convert_cocoa_to_carbon_modifiers(flags);
+        if (translate_keystroke(vk, kUCKeyActionDown, carbon_mods, 0, dead_key_state, &count, &chars) == noErr) {
+            if (*dead_key_state && !count) return;
+            const uint32_t cp = get_first_codepoint(chars, count);
+            if (cp >= 32 && cp != 127 && !is_pua_char(cp)) {
+                text = [[NSString alloc] initWithCharacters:chars length:count];
+                event.text = [text UTF8String];
+            }
+        }
+    }
+    callback(target, participant, &event, false);
+    [text release];
 }
 
 - (void)keyDown:(NSEvent *)event {
@@ -3376,6 +3456,7 @@ _glfwPlatformCreateWindow(
 
 void
 _glfwPlatformDestroyWindow(_GLFWwindow *window) {
+    _glfwCocoaSuspendPairPointerWindow(window);
     GLFWWindow *w = window->ns.object;
     if (_glfw.ns.disabledCursorWindow == window) _glfw.ns.disabledCursorWindow = NULL;
     free_drop_data(window);
@@ -4124,6 +4205,7 @@ _glfwPlatformRawMouseMotionSupported(void) {
 
 void
 _glfwPlatformGetCursorPos(_GLFWwindow *window, double *xpos, double *ypos) {
+    if (_glfwCocoaPairPointerPosition(window, xpos, ypos)) return;
     const NSRect contentRect = [window->ns.view frame];
     // NOTE: The returned location uses base 0,1 not 0,0
     const NSPoint pos = [window->ns.object mouseLocationOutsideOfEventStream];
@@ -4156,6 +4238,7 @@ _glfwPlatformSetCursorPos(_GLFWwindow *window, double x, double y) {
 
 void
 _glfwPlatformSetCursorMode(_GLFWwindow *window, int mode UNUSED) {
+    if (mode == GLFW_CURSOR_DISABLED) _glfwCocoaSuspendPairPointerWindow(window);
     if (_glfwPlatformWindowFocused(window)) updateCursorMode(window);
 }
 
@@ -4536,6 +4619,7 @@ _glfwPlatformToggleFullscreen(_GLFWwindow *w, unsigned int flags) {
         [window toggleFullScreen:nil];
     }
     update_titlebar_button_visibility_after_fullscreen_transition(w, traditional, made_fullscreen);
+    if (traditional) _glfwCocoaUpdatePairPointers();
     return made_fullscreen;
 }
 
@@ -4823,6 +4907,12 @@ glfwSetCocoaTextInputFilter(GLFWwindow *handle, GLFWcocoatextinputfilterfun call
     return previous;
 }
 
+GLFWAPI void
+glfwCocoaSetEditActionCallback(GLFWwindow *handle, GLFWeditactionfun callback) {
+    _GLFW_REQUIRE_INIT();
+    ((_GLFWwindow *)handle)->ns.editActionCallback = callback;
+}
+
 GLFWAPI GLFWhandleurlopen
 glfwSetCocoaURLOpenCallback(GLFWhandleurlopen callback) {
     _GLFW_REQUIRE_INIT_OR_RETURN(nil);
@@ -5089,6 +5179,13 @@ glfwCocoaSetWindowChrome(
 GLFWAPI uint32_t
 glfwGetCocoaKeyEquivalent(uint32_t glfw_key, int glfw_mods, int *cocoa_mods) {
     *cocoa_mods = 0;
+    // AppKit matches these characters regardless of the NumericPad flag. Keep
+    // their shortcuts in Silkie's keymap, where the physical keypad is distinct.
+    if (('0' <= glfw_key && glfw_key <= '9') ||
+        (glfw_key && glfw_key < 128 && strchr("=+-*/.,", (int)glfw_key))) return 0;
+    // The backward Delete key delivers DEL and does not match AppKit's
+    // NSBackspaceCharacter equivalent. Handle it in the keymap as well.
+    if (glfw_key == GLFW_FKEY_BACKSPACE) return 0;
     if (glfw_mods & GLFW_MOD_SHIFT) *cocoa_mods |= NSEventModifierFlagShift;
     if (glfw_mods & GLFW_MOD_CONTROL) *cocoa_mods |= NSEventModifierFlagControl;
     if (glfw_mods & GLFW_MOD_ALT) *cocoa_mods |= NSEventModifierFlagOption;

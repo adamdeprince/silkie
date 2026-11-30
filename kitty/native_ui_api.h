@@ -89,6 +89,7 @@ typedef struct NativeUIHost {
     void (*wayland_set_position)(struct OSWindow *w, int x, int y);
     void (*wayland_set_mapped)(struct OSWindow *w, bool mapped);
     void (*wayland_activate)(struct OSWindow *w);
+    bool (*application_action)(struct OSWindow *w, const char *name, bool perform);
 } NativeUIHost;
 
 typedef const NativeUIBackend *(*NativeUIBackendCreator)(const NativeUIHost *);

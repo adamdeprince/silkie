@@ -91,6 +91,7 @@
 
 #include "wcswidth.h"
 #include "lineops.h"
+#include "live-state.h"
 #include "charsets.h"
 #include "resize.h"
 #include "threading.h"
@@ -2674,6 +2675,58 @@ push_slot(HistoryBuf *self, ANSIBuf *as_ansi_buf, Line *l, LineAttrs **attrs) {
     *attrs = b->attrs + idx;
     if (self->compress && self->hot_lines >= self->hot_target + self->block_lines && self->num_blocks - self->num_pending >= 2)
         hand_off_oldest_hot_block(self);
+    return true;
+}
+
+bool
+history_live_state(HistoryBuf *h, LiveState *s, struct ScreenLiveState *screen) {
+    index_type count = h->count;
+    if (!LIVE_FIELD(s, h->ynum) || !LIVE_FIELD(s, h->compress) ||
+        !LIVE_FIELD(s, h->level) || !LIVE_FIELD(s, count)) return false;
+    if (!h->ynum || h->ynum > HISTORY_UNLIMITED || count > h->ynum) return live_state_invalid();
+    for (index_type remaining = count; remaining; remaining--) {
+        Line line = {.xnum = h->xnum, .text_cache = h->text_cache};
+        if (s->reading) {
+            LineAttrs *attrs;
+            if (h->pending_lines >= h->hot_target) {
+                // A checkpoint reads at disk speed. Let the existing scrollback
+                // compressor catch up before rebuilding more hot blocks.
+                wait_for_compressor(h->z);
+                retire(h);
+            }
+            if (!push_slot(h, NULL, &line, &attrs)) { PyErr_NoMemory(); return false; }
+            if (!live_state_line(s, screen, &line)) return false;
+            *attrs = line.attrs;
+        } else {
+            LineLocation loc = get_line(h, remaining - 1, &line);
+            if (loc.kind == LINE_NONE) {
+                PyErr_SetString(PyExc_RuntimeError, "Could not read a scrollback line for live upgrade");
+                return false;
+            }
+            if (!live_state_line(s, screen, &line)) return false;
+            // Do not keep a second copy of every compressed frame when walking
+            // days of scrollback. Retain dirty frames for the normal cache pass.
+            if (loc.kind == LINE_FRAME && loc.offset + 1 == loc.frame->num_lines && !loc.frame->raw_modified)
+                free_raw(loc.frame);
+        }
+    }
+    size_t maximum = h->pagerhist ? h->pagerhist->maximum_size : 0;
+    size_t used = h->pagerhist ? ringbuf_bytes_used(h->pagerhist->ringbuf) : 0;
+    bool rewrap = h->pagerhist && h->pagerhist->rewrap_needed;
+    if (!LIVE_FIELD(s, maximum) || !LIVE_FIELD(s, used) || !LIVE_FIELD(s, rewrap)) return false;
+    if (used > maximum) return live_state_invalid();
+    RAII_ALLOC(uint8_t, data, used ? malloc(used) : NULL);
+    if (used && !data) { PyErr_NoMemory(); return false; }
+    if (!s->reading && used) ringbuf_memcpy_from(data, h->pagerhist->ringbuf, used);
+    if (!live_state_io(s, data, used)) return false;
+    if (s->reading) {
+        free_pagerhist(h);
+        h->pagerhist = alloc_pagerhist(maximum);
+        if (maximum && (!h->pagerhist || (used && !pagerhist_write_bytes(h->pagerhist, data, used)))) {
+            PyErr_NoMemory(); return false;
+        }
+        if (h->pagerhist) h->pagerhist->rewrap_needed = rewrap;
+    }
     return true;
 }
 

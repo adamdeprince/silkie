@@ -11,6 +11,7 @@
 #include "cocoa_window.h"
 #include "native_ui.h"
 #include "crypto.h"
+#include "keys.h"
 #include <Availability.h>
 #include <ApplicationServices/ApplicationServices.h>
 #include <Carbon/Carbon.h>
@@ -243,10 +244,65 @@ update_secure_input_menu_bar_indicator(BOOL enabled) {
 }
 @end
 
+static bool application_command(NSString *name, bool perform);
 
-@interface GlobalMenuTarget : NSObject
-+ (GlobalMenuTarget *)shared_instance;
+@interface GlobalMenu : NSMenu <NSMenuDelegate>
+@property(nonatomic, assign) NSMenuItem *cutItem;
+@property(nonatomic, assign) NSMenuItem *selectAllItem;
+@property(nonatomic, retain) NSMutableArray<NSMenuItem *> *applicationItems;
 @end
+
+@implementation GlobalMenu
+- (void)dealloc {
+    [_applicationItems release];
+    [super dealloc];
+}
+
+- (void)updateEditShortcuts {
+    // AppKit can claim disabled key equivalents. An edit command only owns its key while it has a responder.
+    self.cutItem.keyEquivalent = [NSApp targetForAction:@selector(cut:) to:nil from:self.cutItem] ? @"x" : @"";
+    self.selectAllItem.keyEquivalent = [NSApp targetForAction:@selector(selectAll:) to:nil from:self.selectAllItem] ? @"a" : @"";
+    for (NSMenuItem *item in self.applicationItems) {
+        NSArray<NSString *> *command = item.representedObject;
+        NSString *key = application_command(command[0], false) ? command[1] : @"";
+        if (![item.keyEquivalent isEqualToString:key]) item.keyEquivalent = key;
+    }
+}
+
+- (void)menuNeedsUpdate:(NSMenu *)menu {
+    (void)menu;
+    [self updateEditShortcuts];
+}
+
+- (BOOL)performKeyEquivalent:(NSEvent *)event {
+    if (event.modifierFlags & NSEventModifierFlagCommand) [self updateEditShortcuts];
+    return [super performKeyEquivalent:event];
+}
+@end
+
+
+@interface GlobalMenuTarget : NSObject <NSMenuDelegate>
++ (GlobalMenuTarget *)shared_instance;
+- (void)toggle_keyboard_focus:(NSMenuItem *)item;
+- (void)run_application_command:(NSMenuItem *)item;
+@end
+
+typedef struct {
+    NSMenu *menu;
+    GlobalMenuTarget *menu_target;
+    uint64_t pane;
+    NSInteger index;
+} KeyboardFocusMenu;
+
+static void
+add_keyboard_focus_item(uint64_t participant, uint64_t target, void *context) {
+    KeyboardFocusMenu *focus = context;
+    NSString *title = [NSString stringWithFormat:@"Keyboard %llu Focus", (unsigned long long)participant];
+    NSMenuItem *item = [focus->menu insertItemWithTitle:title action:@selector(toggle_keyboard_focus:) keyEquivalent:@"" atIndex:focus->index++];
+    item.target = focus->menu_target;
+    item.representedObject = @[@(participant), @(focus->pane)];
+    item.state = target == focus->pane ? NSControlStateValueOn : NSControlStateValueOff;
+}
 
 #define PENDING(selector, which)               \
     -(void)selector : (id)sender {             \
@@ -272,7 +328,6 @@ PENDING(close_tab, CLOSE_TAB)
 PENDING(new_tab, NEW_TAB)
 PENDING(next_tab, NEXT_TAB)
 PENDING(previous_tab, PREVIOUS_TAB)
-PENDING(new_window, NEW_WINDOW)
 PENDING(close_window, CLOSE_WINDOW)
 PENDING(kill_window, KILL_WINDOW)
 PENDING(reset_terminal, RESET_TERMINAL)
@@ -298,6 +353,34 @@ field_with_keyboard(void) {
     return [r isKindOfClass:[NSText class]] ? (NSText *)r : nil;
 }
 
+static bool
+application_command(NSString *name, bool perform) {
+    NSWindow *key_window = [NSApp keyWindow];
+    if (!key_window) return false;
+    NSText *field = field_with_keyboard();
+    if (field) {
+        const bool undo = [name isEqualToString:@"undo"], redo = [name isEqualToString:@"redo"];
+        if (!undo && !redo) return false;
+        NSUndoManager *manager = field.undoManager;
+        if (!(undo ? manager.canUndo : manager.canRedo)) return false;
+        if (perform) {
+            if (undo) [manager undo];
+            else [manager redo];
+        }
+        return true;
+    }
+    if (key_window.firstResponder != key_window.contentView) return false;
+    const OSWindow *window = current_os_window();
+    if (!window || !window->handle || !glfwGetCocoaWindow ||
+        (NSWindow *)glfwGetCocoaWindow(window->handle) != key_window) return false;
+    return screen_application_action(screen_for_active_pane(window), name.UTF8String, perform);
+}
+
+- (void)run_application_command:(NSMenuItem *)item {
+    NSArray<NSString *> *command = item.representedObject;
+    application_command(command[0], true);
+}
+
 - (void)paste_from_clipboard:(id)sender {
     NSText *t = field_with_keyboard();
     if (t) [t paste:sender];
@@ -315,15 +398,56 @@ field_with_keyboard(void) {
         (void)sender;                                             \
         set_cocoa_pending_action(USER_MENU_ACTION, #selector);    \
     }
-USER_ACTION(find)
-USER_ACTION(find_next)
-USER_ACTION(find_previous)
-USER_ACTION(find_selection)
+USER_ACTION(split_pane_horizontally)
+USER_ACTION(split_pane_vertically)
+USER_ACTION(toggle_pair_programming)
+USER_ACTION(assign_keyboard_to_pane)
 #undef USER_ACTION
 
-- (void)split_pane_vertically:(id)sender {
+#define FIND_ACTION(selector, name)                                                      \
+    -(void)selector : (id)sender {                                                       \
+        (void)sender;                                                                    \
+        if (!application_command(name, true)) set_cocoa_pending_action(USER_MENU_ACTION, #selector); \
+    }
+FIND_ACTION(find, @"find")
+FIND_ACTION(find_next, @"find-next")
+FIND_ACTION(find_previous, @"find-previous")
+FIND_ACTION(find_selection, @"find-selection")
+#undef FIND_ACTION
+
+- (void)toggle_input_trial:(id)sender {
     (void)sender;
-    set_cocoa_pending_action(USER_MENU_ACTION, "split_pane_vertically");
+    if (glfwCocoaToggleInputTrial) glfwCocoaToggleInputTrial();
+}
+
+- (void)menuNeedsUpdate:(NSMenu *)menu {
+    for (NSInteger i = menu.numberOfItems; i > 0; i--) {
+        if ([menu itemAtIndex:i - 1].action == @selector(toggle_keyboard_focus:)) [menu removeItemAtIndex:i - 1];
+    }
+    if (!glfwCocoaPairProgrammingEnabled || !glfwCocoaPairProgrammingEnabled() ||
+        !glfwCocoaVisitKeyboardFocus || !glfwCocoaToggleKeyboardFocus) return;
+
+    NSWindow *key_window = [NSApp keyWindow];
+    const OSWindow *osw = current_os_window();
+    if (!key_window || !osw || !osw->handle || !glfwGetCocoaWindow ||
+        (NSWindow *)glfwGetCocoaWindow(osw->handle) != key_window || osw->active_tab >= osw->num_tabs) return;
+    const Tab *tab = osw->tabs + osw->active_tab;
+    if (tab->active_window >= tab->num_windows) return;
+    const Window *pane = tab->windows + tab->active_window;
+    if (!pane->visible || !pane->render_data.screen) return;
+
+    const NSInteger assign_index = [menu indexOfItemWithTarget:self andAction:@selector(assign_keyboard_to_pane:)];
+    if (assign_index < 0) return;
+    KeyboardFocusMenu focus = {.menu = menu, .menu_target = self, .pane = pane->id, .index = assign_index + 1};
+    glfwCocoaVisitKeyboardFocus(add_keyboard_focus_item, &focus);
+}
+
+- (void)toggle_keyboard_focus:(NSMenuItem *)item {
+    NSArray<NSNumber *> *focus = item.representedObject;
+    const uint64_t pane = focus[1].unsignedLongLongValue;
+    if (window_for_window_id(pane) && glfwCocoaToggleKeyboardFocus) {
+        glfwCocoaToggleKeyboardFocus(focus[0].unsignedLongLongValue, pane);
+    }
 }
 
 - (void)show_about_panel:(id)sender {
@@ -340,8 +464,18 @@ USER_ACTION(find_selection)
 }
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item {
-    if (item.action == @selector(toggle_macos_secure_keyboard_entry:)) {
+    if (item.action == @selector(run_application_command:)) {
+        NSArray<NSString *> *command = item.representedObject;
+        return application_command(command[0], false);
+    } else if (item.action == @selector(toggle_macos_secure_keyboard_entry:)) {
         item.state = [SecureKeyboardEntryController sharedInstance].isDesired ? NSControlStateValueOn : NSControlStateValueOff;
+    } else if (item.action == @selector(toggle_pair_programming:)) {
+        if (!glfwCocoaPairProgrammingEnabled || !glfwCocoaSetPairProgrammingEnabled) return NO;
+        item.state = glfwCocoaPairProgrammingEnabled() ? NSControlStateValueOn : NSControlStateValueOff;
+    } else if (item.action == @selector(assign_keyboard_to_pane:)) {
+        return glfwCocoaPairProgrammingEnabled && glfwCocoaPairProgrammingEnabled() && [NSApp keyWindow];
+    } else if (item.action == @selector(toggle_input_trial:)) {
+        return glfwCocoaToggleInputTrial && glfwCocoaPairProgrammingEnabled && glfwCocoaPairProgrammingEnabled();
     } else if (item.action == @selector(toggle_fullscreen:)) {
         item.title = ([NSApp currentSystemPresentationOptions] & NSApplicationPresentationFullScreen) ? @"Exit Full Screen" : @"Enter Full Screen";
         if (![NSApp keyWindow]) return NO;
@@ -353,7 +487,7 @@ USER_ACTION(find_selection)
         item.action == @selector(reset_terminal:) || item.action == @selector(clear_terminal_and_scrollback:) ||
         item.action == @selector(clear_last_command:) || item.action == @selector(clear_scrollback:) || item.action == @selector(clear_screen:) ||
         item.action == @selector(previous_tab:) || item.action == @selector(next_tab:) || item.action == @selector(detach_tab:) ||
-        item.action == @selector(split_pane_vertically:)) {
+        item.action == @selector(split_pane_horizontally:) || item.action == @selector(split_pane_vertically:)) {
         if (![NSApp keyWindow]) return NO;
     } else if (item.action == @selector(paste_from_clipboard:)) {
         if (![NSApp keyWindow]) return NO;
@@ -368,7 +502,7 @@ USER_ACTION(find_selection)
             Tab *tab = osw->tabs + osw->active_tab;
             if (tab->num_windows > tab->active_window) {
                 Screen *screen = tab->windows[tab->active_window].render_data.screen;
-                if (screen && screen_has_selection(screen)) return YES;
+                if (screen && (screen->application_selection || screen_has_selection(screen))) return YES;
             }
         }
         return NO;
@@ -399,7 +533,7 @@ typedef struct {
 } GlobalShortcut;
 typedef struct {
     GlobalShortcut new_os_window, close_os_window, close_tab, edit_config_file, open_settings, reload_config;
-    GlobalShortcut previous_tab, next_tab, new_tab, new_window, split_pane_vertically, close_window, kill_window, reset_terminal;
+    GlobalShortcut previous_tab, next_tab, new_tab, split_pane_horizontally, split_pane_vertically, close_window, kill_window, reset_terminal;
     GlobalShortcut clear_terminal_and_scrollback, clear_screen, clear_scrollback, clear_last_command;
     GlobalShortcut toggle_macos_secure_keyboard_entry, toggle_fullscreen, open_kitty_website;
     GlobalShortcut hide_macos_app, hide_macos_other_apps, minimize_macos_window, quit, search_scrollback;
@@ -422,7 +556,7 @@ cocoa_set_global_shortcut(PyObject *self UNUSED, PyObject *args) {
     else Q(close_os_window); else Q(close_tab);
     else Q(edit_config_file); else Q(open_settings); else Q(new_tab);
     else Q(next_tab); else Q(previous_tab);
-    else Q(new_window); else Q(split_pane_vertically); else Q(close_window); else Q(kill_window);
+    else Q(split_pane_horizontally); else Q(split_pane_vertically); else Q(close_window); else Q(kill_window);
     else Q(reset_terminal); else Q(clear_terminal_and_scrollback);
     else Q(clear_scrollback); else Q(clear_screen);
     else Q(clear_last_command); else Q(reload_config);
@@ -888,7 +1022,7 @@ static GlobalShortcut*
 global_shortcut_for_action(GlobalShortcuts *shortcuts, SEL action) {
 #define Q(x) if (action == @selector(x:)) return &shortcuts->x;
     Q(new_os_window); Q(close_os_window); Q(close_tab); Q(edit_config_file); Q(open_settings); Q(reload_config);
-    Q(previous_tab); Q(next_tab); Q(new_tab); Q(new_window); Q(split_pane_vertically); Q(close_window); Q(kill_window); Q(reset_terminal);
+    Q(previous_tab); Q(next_tab); Q(new_tab); Q(split_pane_horizontally); Q(split_pane_vertically); Q(close_window); Q(kill_window); Q(reset_terminal);
     Q(clear_terminal_and_scrollback); Q(clear_screen); Q(clear_scrollback); Q(clear_last_command);
     Q(toggle_macos_secure_keyboard_entry); Q(toggle_fullscreen); Q(open_kitty_website);
     Q(hide_macos_app); Q(hide_macos_other_apps); Q(minimize_macos_window); Q(quit); Q(search_scrollback);
@@ -943,6 +1077,15 @@ menu_item_has_shortcut(NSMenuItem *item, const GlobalShortcut *gs) {
 }
 
 static void
+add_application_command(GlobalMenu *bar, NSMenu *menu, NSString *title, NSString *name, NSString *key, NSEventModifierFlags mods) {
+    NSMenuItem *item = [menu addItemWithTitle:title action:@selector(run_application_command:) keyEquivalent:@""];
+    item.target = [GlobalMenuTarget shared_instance];
+    item.representedObject = @[name, key];
+    item.keyEquivalentModifierMask = mods;
+    [bar.applicationItems addObject:item];
+}
+
+static void
 update_global_shortcuts_in_menu(void) {
     // Cocoa modifies some of our menu items, for example, it gives Enter Full
     // Screen the Globe+F shortcut and moves our shortcut to a hidden copy of the
@@ -969,7 +1112,8 @@ update_global_shortcuts_in_menu(void) {
 static void
 cocoa_create_global_menu(void) {
     NSString *app_name = find_app_name();
-    NSMenu *bar = [[NSMenu alloc] init];
+    GlobalMenu *bar = [[GlobalMenu alloc] init];
+    bar.applicationItems = [NSMutableArray array];
     GlobalMenuTarget *global_menu_target = [GlobalMenuTarget shared_instance];
     [NSApp setMainMenu:bar];
     if (global_shortcut_menu_items) [global_shortcut_menu_items removeAllObjects];
@@ -1012,13 +1156,33 @@ cocoa_create_global_menu(void) {
     MENU_ITEM(appMenu, ([NSString stringWithFormat:@"Quit %@", app_name]), quit);
     [appMenu release];
 
+    const NSEventModifierFlags command = NSEventModifierFlagCommand;
+    const NSEventModifierFlags shifted_command = command | NSEventModifierFlagShift;
+    NSMenuItem *fileMenuItem = [bar addItemWithTitle:@"File" action:NULL keyEquivalent:@""];
+    NSMenu *fileMenu = [[NSMenu alloc] initWithTitle:@"File"];
+    fileMenu.delegate = bar;
+    [fileMenuItem setSubmenu:fileMenu];
+    add_application_command(bar, fileMenu, @"Open…", @"open", @"o", command);
+    add_application_command(bar, fileMenu, @"Save", @"save", @"s", command);
+    add_application_command(bar, fileMenu, @"Save As…", @"save-as", @"s", shifted_command);
+    [fileMenu addItem:[NSMenuItem separatorItem]];
+    add_application_command(bar, fileMenu, @"Print…", @"print", @"p", command);
+    [fileMenu release];
+
     NSMenuItem *shellMenuItem = [bar addItemWithTitle:@"Shell" action:NULL keyEquivalent:@""];
     NSMenu *shellMenu = [[NSMenu alloc] initWithTitle:@"Shell"];
+    shellMenu.delegate = global_menu_target;
     [shellMenuItem setSubmenu:shellMenu];
     MENU_ITEM(shellMenu, @"New Window", new_os_window);
     MENU_ITEM(shellMenu, @"New Tab", new_tab);
-    MENU_ITEM(shellMenu, @"Split Pane", new_window);
+    MENU_ITEM(shellMenu, @"Split Pane Horizontally", split_pane_horizontally);
     MENU_ITEM(shellMenu, @"Split Pane Vertically", split_pane_vertically);
+    [shellMenu addItem:[NSMenuItem separatorItem]];
+    [[shellMenu addItemWithTitle:@"Pair Programming" action:@selector(toggle_pair_programming:) keyEquivalent:@""] setTarget:global_menu_target];
+    NSMenuItem *trial = [shellMenu addItemWithTitle:@"Input Trial…" action:@selector(toggle_input_trial:) keyEquivalent:@"i"];
+    trial.target = global_menu_target;
+    trial.keyEquivalentModifierMask = NSEventModifierFlagControl | NSEventModifierFlagOption | NSEventModifierFlagShift;
+    [[shellMenu addItemWithTitle:@"Assign Keyboard to Pane…" action:@selector(assign_keyboard_to_pane:) keyEquivalent:@""] setTarget:global_menu_target];
     [shellMenu addItem:[NSMenuItem separatorItem]];
     MENU_ITEM(shellMenu, @"Close Window", close_os_window);
     MENU_ITEM(shellMenu, @"Close Tab", close_tab);
@@ -1035,24 +1199,29 @@ cocoa_create_global_menu(void) {
     MENU_ITEM(editMenu, @"Clear Screen", clear_screen);
     MENU_ITEM(editMenu, @"Clear Last Command", clear_last_command);
     [editMenu addItem:[NSMenuItem separatorItem]];
+    add_application_command(bar, editMenu, @"Undo", @"undo", @"z", command);
+    add_application_command(bar, editMenu, @"Redo", @"redo", @"z", shifted_command);
+    [editMenu addItem:[NSMenuItem separatorItem]];
     NSMenuItem *findMenuItem = [editMenu addItemWithTitle:@"Find" action:NULL keyEquivalent:@""];
     NSMenu *findMenu = [[NSMenu alloc] initWithTitle:@"Find"];
+    findMenu.delegate = bar;
     [findMenuItem setSubmenu:findMenu];
     MENU_ITEM(findMenu, @"Find…", find);
     MENU_ITEM(findMenu, @"Find Next", find_next);
     MENU_ITEM(findMenu, @"Find Previous", find_previous);
     MENU_ITEM(findMenu, @"Use Selection for Find", find_selection);
+    add_application_command(bar, findMenu, @"Find and Replace…", @"find-replace", @"", 0);
     [findMenu addItem:[NSMenuItem separatorItem]];
     MENU_ITEM(findMenu, @"Search Scrollback in Pager", search_scrollback);
     [findMenu release];
     apply_find_shortcuts_state();
     [editMenu addItem:[NSMenuItem separatorItem]];
-    // Sent to the first responder: they work in text fields, such as the find bar, and are disabled, passing
-    // their keys on, in the terminal, which does not answer them
-    [editMenu addItemWithTitle:@"Cut" action:@selector(cut:) keyEquivalent:@"x"];
+    // Text fields and subscribed terminal views handle these through the responder chain.
+    bar.cutItem = [editMenu addItemWithTitle:@"Cut" action:@selector(cut:) keyEquivalent:@"x"];
     MENU_ITEM(editMenu, @"Copy", copy_or_noop);
     MENU_ITEM(editMenu, @"Paste", paste_from_clipboard);
-    [editMenu addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
+    bar.selectAllItem = [editMenu addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
+    editMenu.delegate = bar;
     [editMenu release];
 
     NSMenuItem *windowMenuItem = [bar addItemWithTitle:@"Window" action:NULL keyEquivalent:@""];
@@ -1707,6 +1876,25 @@ cocoa_clear_dock_badge_if_set(void) {
 // }}}
 
 static PyObject *
+cocoa_assign_keyboard_to_pane(PyObject *self UNUSED, PyObject *a) {
+    const unsigned long long target = PyLong_AsUnsignedLongLong(a);
+    if (PyErr_Occurred()) return NULL;
+    if (!target || !window_for_window_id(target)) return PyUnicode_FromString("Select a terminal pane first.");
+    if (!glfwCocoaAssignKeyboardDevice) return PyUnicode_FromString("The Cocoa keyboard device backend is unavailable.");
+    const char *error = glfwCocoaAssignKeyboardDevice(target, route_keyboard_participant);
+    if (error) return PyUnicode_FromString(error);
+    Py_RETURN_NONE;
+}
+
+static PyObject *
+cocoa_toggle_pair_programming(PyObject *self UNUSED, PyObject *args UNUSED) {
+    if (glfwCocoaPairProgrammingEnabled && glfwCocoaSetPairProgrammingEnabled) {
+        glfwCocoaSetPairProgrammingEnabled(!glfwCocoaPairProgrammingEnabled());
+    }
+    Py_RETURN_NONE;
+}
+
+static PyObject *
 cocoa_is_secure_input_enabled(PyObject *self UNUSED, PyObject *args UNUSED) {
     SecureKeyboardEntryController *k = [SecureKeyboardEntryController sharedInstance];
     return Py_NewRef(k.isDesired ? Py_True : Py_False);
@@ -1937,6 +2125,8 @@ static PyMethodDef module_methods[] = {
     {"cocoa_get_lang", (PyCFunction)cocoa_get_lang, METH_NOARGS, ""},
     {"cocoa_get_machine_id", (PyCFunction)cocoa_get_machine_id, METH_NOARGS, ""},
     {"cocoa_is_secure_input_enabled", (PyCFunction)cocoa_is_secure_input_enabled, METH_NOARGS, ""},
+    {"cocoa_assign_keyboard_to_pane", (PyCFunction)cocoa_assign_keyboard_to_pane, METH_O, ""},
+    {"cocoa_toggle_pair_programming", (PyCFunction)cocoa_toggle_pair_programming, METH_NOARGS, ""},
     {"cocoa_set_global_shortcut", (PyCFunction)cocoa_set_global_shortcut, METH_VARARGS, ""},
     {"cocoa_set_find_shortcuts_active", (PyCFunction)cocoa_set_find_shortcuts_active, METH_O, ""},
     {"cocoa_send_notification", (PyCFunction)(void (*)(void))cocoa_send_notification, METH_VARARGS | METH_KEYWORDS, ""},

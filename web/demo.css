@@ -1,4 +1,4 @@
-.browser-demo-window { grid-column: 2; grid-row: 1 / 4; align-self: start; min-width: 0; }
+.home-content > section > :is(.browser-demo-window, .home-demo) { grid-column: 2; grid-row: 1 / 4; align-self: start; min-width: 0; }
 .home-content:has(.browser-demo-window) .site-eyebrow { margin-top: 2rem; margin-bottom: 1rem; }
 .home-content:has(.browser-demo-window) > section > h1 { grid-row: 1; }
 .home-content:has(.browser-demo-window) > section > .hero-game { grid-column: 1; grid-row: 2; margin: 0 0 1.25rem; }
@@ -17,6 +17,24 @@
 .demo-panel:fullscreen { width: 100vw; height: 100dvh; max-width: none; aspect-ratio: auto; }
 .demo-caption { margin: .6rem 0 0; font-size: .8rem; line-height: 1.6; color: var(--color-foreground-secondary); }
 .demo-caption a[data-demo-game] { white-space: nowrap; }
+.recent-changes {
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--color-background-border);
+    color: var(--color-foreground-secondary);
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+.home-content .recent-changes h2 {
+    margin: 0 0 0.35rem;
+    color: var(--color-foreground-primary);
+    font-size: 1rem;
+    letter-spacing: normal;
+}
+.recent-changes ul { margin: 0; padding-inline-start: 1.2rem; }
+.recent-changes li + li { margin-top: 0.25rem; }
+.recent-changes li::marker { color: var(--color-brand-primary); }
+.recent-changes li p { margin: 0; }
 .home-content:has(.browser-demo-window) .lineage { grid-column: 1 / -1; grid-row: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.2rem; margin-top: 2rem; }
 .home-content:has(.browser-demo-window) .lineage .rubric { grid-column: 1 / -1; margin-bottom: 0; }
 .home-content:has(.browser-demo-window) .lineage > div + div { margin-top: 0; }
@@ -25,7 +43,7 @@
     .home-content:has(.browser-demo-window) .site-eyebrow { margin-top: 1.25rem; margin-bottom: .75rem; }
     .home-content:has(.browser-demo-window) > section > h1 { max-width: none; font-size: clamp(2.2rem, 8.3vw, 2.7rem); }
     .home-content:has(.browser-demo-window) > section > .hero-game { margin-bottom: 1rem; }
-    .browser-demo-window { grid-column: 1; grid-row: 3; margin: 0 0 1.5rem; }
+    .home-content > section > :is(.browser-demo-window, .home-demo) { grid-column: 1; grid-row: 3; margin: 0 0 1.5rem; }
     .home-content:has(.browser-demo-window) > section > .hero-lead { grid-row: 4; }
     .home-content:has(.browser-demo-window) > section > .lineage { grid-row: 5; }
     .home-content:has(.browser-demo-window) .lineage { display: block; }

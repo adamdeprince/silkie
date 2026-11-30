@@ -5,12 +5,14 @@ import os
 import subprocess
 import sys
 from collections import deque
+from queue import SimpleQueue
 from threading import Condition, Thread
 from typing import TYPE_CHECKING, Any
 
 from . import fast_data_types as fdt
 from .accessibility import pane_text
 from .constants import is_macos, kitten_exe
+from .text_views import view_cells
 
 if TYPE_CHECKING:
     from .boss import Boss
@@ -19,6 +21,7 @@ if TYPE_CHECKING:
 
 class AtspiBridge:
     def __init__(self) -> None:
+        self.requests: SimpleQueue[tuple[int, int, int, int]] = SimpleQueue()
         self.ready = False
         self.pending: list[dict[str, Any]] | None = None
         self.announcements: deque[dict[str, Any]] = deque()
@@ -33,6 +36,8 @@ class AtspiBridge:
         try:
             if process.stdout.readline() != b'ready\n':
                 return
+            reader = Thread(target=self.read_requests, daemon=True)
+            reader.start()
             self.ready = True
             while True:
                 with self.condition:
@@ -56,6 +61,16 @@ class AtspiBridge:
                 pass
             process.stdout.close()
             process.wait()
+
+    def read_requests(self) -> None:
+        assert self.process.stdout is not None
+        for line in self.process.stdout:
+            try:
+                pane, view, revision, offset = json.loads(line)
+                if all(type(n) is int and n >= 0 for n in (pane, view, revision, offset)):
+                    self.requests.put((pane, view, revision, offset))
+            except (TypeError, ValueError):
+                continue
 
     def sync(self, windows: list[dict[str, Any]]) -> None:
         with self.condition:
@@ -97,6 +112,9 @@ class AccessibilityBridge:
             self.atspi.close()
 
     def sync(self, _timer_id: int | None = None, *, force: bool = False) -> None:
+        if self.atspi:
+            while not self.atspi.requests.empty():
+                self.boss.reveal_accessible_offset(*self.atspi.requests.get())
         if not force and (not fdt.cocoa_accessibility_active() if is_macos else not (self.atspi and self.atspi.ready)):
             return
         windows: list[dict[str, Any]] = []
@@ -112,10 +130,16 @@ class AccessibilityBridge:
             for window in tab:
                 if window.destroyed or not window.is_visible_in_layout:
                     continue
-                snapshot = pane_text(window.screen, window.accessibility_annotations)
+                views = window.accessible_views.snapshots(window)
+                panes.extend(views)
+                snapshot = pane_text(window.screen, window.accessibility_annotations,
+                                     exclude=view_cells(window, views)) if views else pane_text(
+                                         window.screen, window.accessibility_annotations)
+                if views and not snapshot['text'].strip():
+                    continue
                 roles = [dict(start=start, end=end, name=role) for start, end, role in snapshot['roles']]
                 panes.append(dict(snapshot, roles=roles, id=window.id, title=window.title,
-                                  focused=window.is_focused, frame=window.accessibility_frame))
+                                  focused=window.is_focused and not any(v['focused'] for v in views), frame=window.accessibility_frame))
             windows.append(dict(id=os_window_id, title=tab.title or 'Silkie', focused=any(p['focused'] for p in panes),
                                 origin=origin, panes=panes))
         if windows == self.previous:

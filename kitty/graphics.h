@@ -122,6 +122,7 @@ typedef struct {
     int32_t start_row, start_column;
     uint32_t client_id;
     ImageRect src_rect;
+    PyObject *glyphs;  // immutable source-pixel accessibility records owned by this placement
     PyObject *annotation;  // immutable (purpose, name, description, details), or NULL
     // Indicates whether this reference represents a cell ref that should be
     // removed when the corresponding cells are modified.
@@ -328,6 +329,7 @@ GraphicsManager *grman_alloc(bool for_paused_rendering);
 void grman_share_vector_fonts(GraphicsManager *dest, GraphicsManager *source);
 void grman_clear(GraphicsManager *, bool, CellPixelSize fg);
 const char *grman_handle_command(GraphicsManager *self, const GraphicsCommand *g, const uint8_t *payload, Cursor *c, bool *is_dirty, CellPixelSize fg);
+const char *grman_set_glyphs(GraphicsManager *, uint32_t, uint32_t, PyObject *);
 bool grman_set_image_annotation(GraphicsManager *self, uint32_t image, uint32_t placement, PyObject *annotation);
 void grman_put_cell_image(
     GraphicsManager *self,
@@ -361,7 +363,7 @@ typedef struct InkView {  // how the cells of a window are shown, which is what 
     unsigned scrolled_by;
     double scroll_offset;  // in pixels
 } InkView;
-PyObject *grman_image_descriptions(GraphicsManager *self, const InkView *view, unsigned rows, unsigned columns);
+PyObject *grman_image_descriptions(GraphicsManager *self, const InkView *view, unsigned rows, unsigned columns, bool glyphs);
 typedef struct InkPoint {  // a position in pixels from the top left of the cell area and the width of the stroke there
     double x, y, width;
 } InkPoint;

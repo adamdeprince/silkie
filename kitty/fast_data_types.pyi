@@ -1,5 +1,5 @@
 import termios
-from typing import Any, Callable, Dict, Iterator, List, Literal, Mapping, NewType, Optional, Sequence, Tuple, TypedDict, Union, overload
+from typing import Any, BinaryIO, Callable, Dict, Iterator, List, Literal, Mapping, NewType, Optional, Sequence, Tuple, TypedDict, Union, overload
 
 from kitty.borders import Border
 from kitty.boss import Boss
@@ -401,6 +401,7 @@ def test_key_input_to_screen(
     action: int = 1,
     text: str | None = None,
     ime_state: int = 0,
+    participant: int = 0,
 ) -> None:
     pass
 
@@ -579,6 +580,8 @@ def remove_timer(timer_id: int) -> None:
 
 def cocoa_accessibility_active() -> bool: ...
 def cocoa_accessibility_update(os_window_id: int, panes: list[dict[str, Any]]) -> None: ...
+def cocoa_assign_keyboard_to_pane(window_id: int) -> Optional[str]: ...
+def cocoa_toggle_pair_programming() -> None: ...
 def cocoa_accessibility_announce(os_window_id: int, message: str, assertive: bool) -> None: ...
 def cocoa_preferred_languages() -> list[str]: ...
 def cocoa_speech_control(pane: int, operation: str) -> bool: ...
@@ -590,7 +593,9 @@ def set_desktop_preferred_languages(languages: str) -> None: ...
 def monitor_pid(pid: int) -> None:
     pass
 
-def add_window(os_window_id: int, tab_id: int, title: str) -> int:
+def reserve_window_ids(last: int) -> None: ...
+
+def add_window(os_window_id: int, tab_id: int, title: str, restored_id: int = 0) -> int:
     pass
 
 def test_vao_slot_table(count: int, free_every: int) -> tuple[bool, int]: ...
@@ -1207,6 +1212,7 @@ def parse_input_from_terminal(
 
 class Line:
     def __getitem__(self, column: int) -> str: ...
+    def reading_link(self, column: int) -> tuple[int, int, bool] | None: ...
     def reading_directions(self) -> bytes | None: ...
     def cell_tile_offset(self, column: int) -> tuple[int, int]: ...
     def accessible_cell(self, column: int) -> str: ...
@@ -1322,6 +1328,8 @@ class ImageLayer(TypedDict):
     is_unscaled: bool
 
 class Screen:
+    def live_upgrade_state(self, file: BinaryIO, reading: bool, format_version: int = 2) -> None: ...
+
     def set_default_flow(self, flow: int) -> None: ...
     flow: int
     physical_lines: int
@@ -1433,6 +1441,16 @@ class Screen:
         pass
 
     def reset_callbacks(self) -> None:
+        pass
+
+    @property
+    def application_selection(self) -> str | None:
+        pass
+
+    def send_selection_action(self, action: Literal['cut', 'select-all']) -> bool:
+        pass
+
+    def send_application_action(self, action: str) -> bool:
         pass
 
     def has_selection(self) -> bool:
@@ -1566,6 +1584,7 @@ class Screen:
     def scrollbar_geometry(self) -> Tuple[float, float]: ...
     def has_scrollbar(self, is_hovering: bool) -> bool: ...
     def update_graphics_layers(self) -> Tuple[ImageLayer, ...]: ...
+    def image_glyphs(self) -> list[tuple[int, int, tuple[float, ...], tuple[float, ...], tuple, tuple[str, ...] | None]]: ...
     def image_descriptions(self) -> list[tuple[float, float, int, int, int, int, tuple[str, str, str, str] | None]]: ...
 
 def set_tab_bar_render_data(os_window_id: int, screen: Screen, left: int, top: int, right: int, bottom: int) -> None:
@@ -1598,6 +1617,10 @@ def truncate_point_for_length(text: str, num_cells: int, start_pos: int = 0) -> 
     pass
 
 class ChildMonitor:
+    def pause_for_upgrade(self, pause: bool) -> None: ...
+    def upgrade_children(self) -> dict[int, tuple[int, int]]: ...
+    def upgrade_peers(self, file: BinaryIO, reading: bool) -> list[int]: ...
+
     def __init__(
         self,
         death_notify: Callable[[int, bool, int, bool], None],
@@ -1842,6 +1865,8 @@ def random_secret(length: int = 32) -> Secret:
     pass
 
 class EllipticCurveKey:
+    def live_upgrade_key(self, file: BinaryIO, reading: bool) -> None: ...
+
     def __init__(
         self,
         algorithm: int = 0,  # X25519

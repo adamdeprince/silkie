@@ -22,7 +22,6 @@ typedef enum {
     PREVIOUS_TAB,
     DETACH_TAB,
     LAUNCH_URLS,
-    NEW_WINDOW,
     CLOSE_WINDOW,
     KILL_WINDOW,
     RESET_TERMINAL,

@@ -1,10 +1,9 @@
 Silkie extension reference
 ==========================
 
-Silkie extends kitty with tablet and touch input, gestures, terminal-side ink,
-vector graphics, HDR, and display and presentation feedback. This reference
-specifies Silkie's additions: their escape sequences, fields, units, replies,
-configuration, and implementation limits.
+The :ref:`feature list <features>` describes what Silkie adds to kitty. This
+reference documents the extensions' escape sequences, fields, units, replies,
+configuration, and platform support.
 
 Start with :doc:`capabilities-protocol` to discover what a terminal supports,
 then :doc:`extension-framing` for the framing and timing rules shared by the
@@ -40,6 +39,8 @@ kitty's protocols, kitten tools, and the underlying terminal conventions.
    pointer-image-protocol
    ink-protocol
    notification-routing
+   selection-protocol
+   application-actions-protocol
    ssh-agent-protocol
 
 .. toctree::

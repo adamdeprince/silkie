@@ -59,6 +59,30 @@ Mission Control**, or start Silkie with ``--grab-keyboard`` to request system
 shortcuts while it is frontmost. macOS may require Accessibility permission
 for the latter. On media-first keyboards, use Fn-F11 for the function key.
 
+Magic Keyboard with Numeric Keypad
+----------------------------------
+
+Use ``f13`` through ``f19`` for the extra function keys. macOS may reserve
+some function keys for system shortcuts, such as display brightness.
+
+* Use ``0`` through ``9`` for the number row, and ``kp_0`` through
+  ``kp_9`` for the keypad.
+* Use ``kp_decimal``, ``kp_divide``, ``kp_multiply``, ``kp_subtract``,
+  ``kp_add``, ``kp_equal``, and ``kp_enter`` for the keypad operators
+  and Enter. For Clear, use ``kp_clear`` or ``num_lock``.
+* Use ``backspace`` for the Delete key above Return and ``delete`` for
+  the forward Delete key in the navigation cluster.
+
+For example, these three keys can open different panes or tabs::
+
+    map f13 new_tab
+    map cmd+1 split_pane_horizontally
+    map cmd+kp_1 split_pane_vertically
+
+Use ``kitten show-key -m kitty`` to inspect the keys as a terminal
+application receives them. Run it with keys that have no active Silkie
+mapping, since mapped keys trigger their actions before reaching the program.
+
 Spatial display
 ----------------
 
@@ -304,6 +328,9 @@ the active pane. On macOS, press ``Cmd+F``. Use **Find Next** or press
 ``Enter`` in the search field to move toward older output. **Find Previous**
 or ``Shift+Enter`` moves toward newer output. **Use Selection for Find**
 searches for the selected text. Matches may cross soft wraps.
+
+Terminal applications can subscribe to these commands to search their own
+content. See :doc:`application-actions-protocol`.
 
 Set ``find_match_foreground`` and ``find_match_background`` for all matches,
 and ``find_current_foreground`` and ``find_current_background`` for the

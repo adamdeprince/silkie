@@ -129,6 +129,10 @@ set_single_instance_socket(int fd) {
     char buf[256];
     snprintf(buf, sizeof(buf), "%d", fd);
     setenv("KITTY_SI_DATA", buf, 1);
+    if (cleanup_entries.si.close_fd2) {
+        snprintf(buf, sizeof(buf), "%d", cleanup_entries.si.fd2);
+        setenv("KITTY_SI_LOCK_FD", buf, 1);
+    }
 }
 
 typedef struct membuf {
@@ -409,6 +413,26 @@ talk_to_instance(int s, struct sockaddr_un *server_addr, int argc, char *argv[],
         shutdown(notify_socket, SHUT_RDWR);
         safe_close(notify_socket, __FILE__, __LINE__);
         cleanup_entries.notify.close_fd1 = false;
+    }
+}
+
+void
+adopt_single_instance_socket(int fd, int lock_fd) {
+    struct sockaddr_un address = {0};
+    socklen_t size = sizeof(address);
+    if (getsockname(fd, (struct sockaddr *)&address, &size) != 0 || address.sun_family != AF_UNIX) return;
+    cleanup_entries.si.fd1 = fd;
+    cleanup_entries.si.close_fd1 = true;
+    // An abstract Unix socket has no filesystem path or associated lock.
+    if (address.sun_path[0]) {
+        snprintf(cleanup_entries.si.path1, sizeof(cleanup_entries.si.path1), "%.*s",
+            (int)sizeof(address.sun_path), address.sun_path);
+        if (lock_fd >= 0) {
+            cleanup_entries.si.fd2 = lock_fd;
+            cleanup_entries.si.close_fd2 = true;
+            snprintf(cleanup_entries.si.path2, sizeof(cleanup_entries.si.path2), "%.*s.lock",
+                (int)sizeof(address.sun_path), address.sun_path);
+        }
     }
 }
 

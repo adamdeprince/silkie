@@ -1,6 +1,6 @@
 {
-  "image": "guest-555691a559518d148857ffb7714a4fd318015edd4d99211982280aef3c65937b.ext2",
-  "sha256": "555691a559518d148857ffb7714a4fd318015edd4d99211982280aef3c65937b",
+  "image": "guest-3ced1804bd898d9f9c4fe62a1981a45227877383d3492af687f69c7388053ba8.ext2",
+  "sha256": "3ced1804bd898d9f9c4fe62a1981a45227877383d3492af687f69c7388053ba8",
   "bytes": 1005158400,
   "architecture": "i386",
   "distribution": "Alpine Linux 3.23.7",
@@ -23,6 +23,9 @@
     },
     "ground-stop": {
       "sha256": "2a082f4ac84db94c3ec061204737fb5854659bb62d171205ebd7dc3894886669"
+    },
+    "gobble-protocol": {
+      "sha256": "b44b6491e99fab6595b931255e5050f49df01d3d8fde3c331feb60f1080aa5fe"
     }
   },
   "console_session": {
