@@ -14,6 +14,10 @@ kitty fork) implements it and this page is its specification. The goals are
 those of the other extensions here: small, unobtrusive, easy to implement,
 and no change to what the TTY is.
 
+Input from an assigned device can include ``participant=N``, the nonzero
+unsigned 64-bit ID used by :ref:`Pair Programming <keyboard-sharing>`. The
+field is optional. An unassigned input source omits it.
+
 Framing
 -------------
 

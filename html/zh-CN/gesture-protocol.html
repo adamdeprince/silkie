@@ -283,6 +283,8 @@
 <li class="toctree-l2"><a class="reference internal" href="pointer-image-protocol.html">图像指针扩展</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ink-protocol.html">终端侧墨迹</a></li>
 <li class="toctree-l2"><a class="reference internal" href="notification-routing.html">Desktop notification routing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="selection-protocol.html">Application selection protocol</a></li>
+<li class="toctree-l2"><a class="reference internal" href="application-actions-protocol.html">Application commands</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ssh-agent-protocol.html">SSH agent transport</a></li>
 <li class="toctree-l2"><a class="reference internal" href="accessibility.html">无障碍功能</a></li>
 <li class="toctree-l2"><a class="reference internal" href="vector-protocol.html">矢量图像</a></li>
@@ -345,6 +347,9 @@
 </div>
 <p>触控板不仅能滚动：系统还会识别捏合、旋转、多指轻扫、双指双击和手指静止按住，并将它们作为手势交给应用。触控板手势协议是将这些信息交给终端内程序的开放扩展。与其他扩展一样，它小巧、低干扰、易于实现，不改变 TTY 的本质。</p>
 <p>本协议独立于 <a class="reference internal" href="tablet-protocol.html"><span class="doc">数位板指针协议</span></a>，后者直接报告手指接触，由程序自行识别手势。两者可同时启用，程序可按需选择。</p>
+<p>Input from an assigned device can include <code class="docutils literal notranslate"><span class="pre">participant=N</span></code>, the nonzero
+unsigned 64-bit ID used by <a class="reference internal" href="window-actions.html#keyboard-sharing"><span class="std std-ref">Pair Programming</span></a>. The
+field is optional. An unassigned input source omits it.</p>
 <section id="framing">
 <h2>消息封装<a class="headerlink" href="#framing" title="链接到此标题。">¶</a></h2>
 <p>帧使用带有 <code class="docutils literal notranslate"><span class="pre">gesture</span></code> 选择器的 <code class="docutils literal notranslate"><span class="pre">OSC</span> <span class="pre">777</span></code>：:</p>

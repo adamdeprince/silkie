@@ -284,6 +284,8 @@
 <li class="toctree-l2"><a class="reference internal" href="pointer-image-protocol.html">Image pointer extension</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ink-protocol.html">Terminal-side ink</a></li>
 <li class="toctree-l2"><a class="reference internal" href="notification-routing.html">Desktop notification routing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="selection-protocol.html">Application selection protocol</a></li>
+<li class="toctree-l2"><a class="reference internal" href="application-actions-protocol.html">Application commands</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ssh-agent-protocol.html">SSH agent transport</a></li>
 <li class="toctree-l2"><a class="reference internal" href="accessibility.html">Accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="vector-protocol.html">Vector images</a></li>
@@ -351,6 +353,9 @@ terminal extension that reports scrolling as it arrives from the system:
 distances in pixels, the device that produced them, and the phase of the
 gesture. It is framed like the <a class="reference internal" href="tablet-protocol.html"><span class="doc">Tablet pointer protocol</span></a> and shares its goals:
 small, unobtrusive, easy to implement, and no change to what the TTY is.</p>
+<p>Input from an assigned device can include <code class="docutils literal notranslate"><span class="pre">participant=N</span></code>, the nonzero
+unsigned 64-bit ID used by <a class="reference internal" href="window-actions.html#keyboard-sharing"><span class="std std-ref">Pair Programming</span></a>. The
+field is optional. An unassigned input source omits it.</p>
 <section id="framing">
 <h2>Framing<a class="headerlink" href="#framing" title="Link to this heading">¶</a></h2>
 <p>Frames are <code class="docutils literal notranslate"><span class="pre">OSC</span> <span class="pre">777</span></code> with the <code class="docutils literal notranslate"><span class="pre">scroll</span></code> selector:</p>

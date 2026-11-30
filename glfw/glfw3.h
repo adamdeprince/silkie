@@ -571,6 +571,7 @@ typedef struct GLFWScrollEvent {
     // stamped with the time it is passed on
     monotonic_t timestamp;
     bool timestamp_is_fine;
+    uint64_t participant; // zero when the input source has no assignment
 } GLFWScrollEvent;
 
 // Touch events are reported for direct touch devices, i.e. touchscreens, where
@@ -656,6 +657,7 @@ typedef struct GLFWTouchEvent {
     bool has_pressure;
     double pressure;
     int stage;
+    uint64_t participant; // zero when the input source has no assignment
 } GLFWTouchEvent;
 
 // The gestures the system recognizes on a trackpad. They arrive in addition to
@@ -696,6 +698,7 @@ typedef struct GLFWGestureEvent {
     // The number of fingers making the gesture, given with GLFW_GESTURE_BEGIN,
     // zero when the system does not say
     unsigned fingers;
+    uint64_t participant; // zero when the input source has no assignment
 } GLFWGestureEvent;
 // A graphics tablet tool is reported with everything it measures beyond the
 // pointer position. The pointer events for the same input follow only when
@@ -800,6 +803,7 @@ typedef struct GLFWTabletEvent {
     // For GLFW_TABLET_ACTION
     GLFWTabletAction action;
     GLFWTabletActionState action_state;
+    uint64_t participant; // zero when the input source has no assignment
 } GLFWTabletEvent;
 
 // The input beyond a mouse that the window system can deliver through the
@@ -881,6 +885,7 @@ typedef struct GLFWTabletPadEvent {
     int delta;
     // GLFW_TABLET_PAD_MODE: the mode the group is in now
     unsigned mode;
+    uint64_t participant; // zero when the input source has no assignment
 } GLFWTabletPadEvent;
 
 /*! @defgroup joysticks Joysticks
@@ -2230,6 +2235,9 @@ typedef void (*GLFWtabletpadfun)(GLFWwindow *, const GLFWTabletPadEvent *);
 typedef void (*GLFWkeyboardfun)(GLFWwindow *, GLFWkeyevent *);
 typedef bool (*GLFWkeyboarddevicefun)(uint64_t target, uint64_t participant, const GLFWkeyevent *event, bool joined);
 typedef void (*GLFWkeyboardfocusfun)(uint64_t participant, uint64_t target, void *context);
+// Return the pane that accepted the event, or zero for ordinary mouse dispatch.
+typedef uint64_t (*GLFWpairmousefun)(GLFWwindow *, uint64_t participant, uint64_t capture, double x, double y,
+    int button, bool down, unsigned buttons, int mods, double wheel_x, double wheel_y);
 typedef void (*GLFWpairpointerpanefun)(GLFWwindow *, uint64_t participant);
 
 typedef enum { GLFW_EDIT_NONE, GLFW_EDIT_CUT, GLFW_EDIT_SELECT_ALL } GLFWEditAction;

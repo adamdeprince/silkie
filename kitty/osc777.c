@@ -27,21 +27,21 @@ void
 screen_keyboard_participants(Screen *self, const char *data, size_t sz) {
     EXTENSION_FIELDS(f);
     const char *op;
-    long long id = -1, mode = -1;
+    long long id = -1, mode = -1, mouse = -1;
     if (!extension_fields_parse(&f, data, sz) || !extension_frame_header(&f, 1, &op) ||
-        !extension_field_int(&f, "mode", 0, 1, &mode) || !extension_field_int(&f, "id", 0, INT32_MAX, &id)) return;
+        !extension_field_int(&f, "mouse", 0, 1, &mouse) || !extension_field_int(&f, "mode", 0, 1, &mode) || !extension_field_int(&f, "id", 0, INT32_MAX, &id)) return;
 #ifdef __APPLE__
     const int supported = 1;
     const bool was_enabled = self->keyboard_participant_events;
 #else
     const int supported = 0;
 #endif
-    char reply[sizeof("777;keyboard-participants;v=1:op=cap:id=2147483647:caps=1:mode=1")];
+    char reply[sizeof("777;keyboard-participants;v=1:op=cap:id=2147483647:caps=1:mode=1:mouse=1")];
     if (!strcmp(op, "query") && id >= 0) {
-        snprintf(reply, sizeof(reply), "777;keyboard-participants;v=1:op=cap:id=%lld:caps=%d:mode=%d", id, supported, self->keyboard_participant_events);
+        snprintf(reply, sizeof(reply), "777;keyboard-participants;v=1:op=cap:id=%lld:caps=%d:mode=%d:mouse=%d", id, supported, !!self->keyboard_participant_events, supported);
     } else if (!strcmp(op, "mode")) {
-        if (mode >= 0) self->keyboard_participant_events = supported && mode;
-        snprintf(reply, sizeof(reply), "777;keyboard-participants;v=1:op=mode:mode=%d", self->keyboard_participant_events);
+        if (mode >= 0) self->keyboard_participant_events = supported && mode ? (mouse == 1 ? 3 : 1) : 0;
+        snprintf(reply, sizeof(reply), "777;keyboard-participants;v=1:op=mode:mode=%d%s", !!self->keyboard_participant_events, self->keyboard_participant_events & 2 ? ":mouse=1" : "");
     } else return;
     write_escape_code_to_child(self, ESC_OSC, reply);
 #ifdef __APPLE__

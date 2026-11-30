@@ -126,7 +126,7 @@ Silkie uses the shared macOS pointer in windowed mode and while Input Trial
 is open. In full-screen Pair Programming, each relative HID mouse in use has
 its own pointer in the focused Silkie window. If no such mouse is in use,
 Silkie keeps the shared pointer. Clicking a pane with a paired pointer sets
-that keyboard's focus to the pane. The terminal mouse protocol carries one
+that keyboard's focus to the pane. The legacy terminal mouse protocol carries one
 stream of mouse events, so the mouse holding a button owns its drag while the
 other pointers can still move. Tablet pens use their existing tablet input path.
 
@@ -137,7 +137,7 @@ With the ``keyboard-participants.1`` capability, a terminal program can
 subscribe to tagged input for its pane. It can read or set that subscription using
 ``OSC 777;keyboard-participants;v=1:op=mode ST`` with an optional
 ``:mode=0`` or ``:mode=1``. The terminal replies with the subscription state.
-A query with ``op=query:id=N`` returns ``op=cap:id=N:caps=1:mode=M``
+A query with ``op=query:id=N`` returns ``op=cap:id=N:caps=1:mode=M:mouse=1``
 on macOS.
 
 Subscribing to reports registers the program to receive input from keyboards
@@ -149,6 +149,20 @@ session-local ID when reassigned, with ``op=leave`` sent to the old pane and
 An event uses ``op=key:participant=N:data=BASE64``. The payload is one
 complete `kitty keyboard report <https://sw.kovidgoyal.net/kitty/keyboard-protocol/>`_
 with event type, alternate keys, and associated text when available.
+
+To receive paired mice as well, set ``op=mode:mode=1:mouse=1``. A capability
+reply with ``mouse=1`` advertises support. Each paired mouse sends
+``op=mouse:participant=N:px=X:py=Y:code=C:press=P:buttons=B:steps=S``.
+Coordinates are zero-based pane-local pixels. The code uses SGR button,
+motion, wheel and modifier bits. Press is zero on release. Buttons is the
+held-button mask (left, right, middle in bits 0, 1, 2). Steps counts wheel
+detents and is one otherwise. Each mouse keeps its own drag target.
+A paired left press assigns its keyboard before the mouse report.
+
+To assign a tablet, bring its pen into proximity in Input Trial, select a
+keyboard and click **Pair tablet**. The same control clears the assignment.
+Tablet-pointer, touch, scroll and gesture reports can carry an optional
+``participant=N`` when the input source supplies an assignment.
 
 Without reporting, each pane receives the ordinary terminal input it requested.
 The regular terminal focus reports continue to reflect window and pane focus.

@@ -61,11 +61,23 @@ class TestKeys(BaseTest):
             return result
 
         parse_bytes(pane, frame(b'query:id=3'))
-        self.ae(pane.callbacks.wtcbuf, frame(b'cap:id=3:caps=1:mode=0'))
+        self.ae(pane.callbacks.wtcbuf, frame(b'cap:id=3:caps=1:mode=0:mouse=1'))
         pane.callbacks.clear()
         parse_bytes(pane, frame(b'mode:mode=1'))
         self.ae(pane.callbacks.wtcbuf, frame(b'mode:mode=1') + frame(b'reset'))
         pane.callbacks.clear()
+
+        mouse = defines.test_participant_mouse
+        self.assertFalse(mouse(pane, 7, 21, 43, 0, True, 1, 1))
+        parse_bytes(pane, frame(b'mode:mode=1:mouse=1'))
+        self.ae(pane.callbacks.wtcbuf, frame(b'mode:mode=1:mouse=1'))
+        pane.callbacks.clear()
+        for participant in (7, 2**64 - 1):
+            self.assertTrue(mouse(pane, participant, 21, 43, 0, True, 1, 1))
+            self.assertTrue(mouse(pane, participant, -3, 44, 0, False, 0, 1))
+            self.ae(pane.callbacks.wtcbuf, frame(f'mouse:participant={participant}:px=21:py=43:code=0:press=1:buttons=1:steps=1'.encode()) +
+                    frame(f'mouse:participant={participant}:px=-3:py=44:code=0:press=0:buttons=0:steps=1'.encode()))
+            pane.callbacks.clear()
 
         for participant in range(1, 129):
             defines.test_key_input_to_screen(pane, key=ord('x'), text='x', participant=participant)

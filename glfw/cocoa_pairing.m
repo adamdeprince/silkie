@@ -9,7 +9,7 @@
 
 @interface PairMouse : NSObject
 @property(nonatomic) IOHIDDeviceRef device;
-@property(nonatomic) uint64_t number, participant;
+@property(nonatomic) uint64_t number, participant, capture;
 @property(nonatomic) NSPoint position, preview;
 @property(nonatomic) unsigned buttons, delivered;
 @property(nonatomic) bool located, relative, unused;
@@ -27,6 +27,7 @@
 
 @interface InputTrialPanel : NSPanel <NSWindowDelegate>
 - (void)refreshDevices;
+- (void)updateSelection:(id)sender;
 - (void)pairSelected:(id)sender;
 - (void)unpairSelected:(id)sender;
 @end
@@ -48,6 +49,19 @@ static NSPoint tablet_point;
 static CGFloat tablet_pressure;
 static bool tablet_present, suspending_pointers;
 static GLFWpairpointerpanefun pane_callback;
+static GLFWpairmousefun mouse_callback;
+static NSMutableDictionary<NSNumber *, NSNumber *> *tablet_participants;
+static NSButton *pair_tablet;
+
+GLFWAPI void
+glfwCocoaSetPairMouseCallback(GLFWpairmousefun callback) {
+    mouse_callback = callback;
+}
+
+uint64_t
+_glfwCocoaTabletParticipant(uint64_t tablet) {
+    return [tablet_participants[@(tablet)] unsignedLongLongValue];
+}
 
 static double
 move_axis(double position, double delta, double lower, double upper) {
@@ -160,6 +174,15 @@ _glfwCocoaPairPointerPosition(_GLFWwindow *window, double *x, double *y) {
 
 static void
 release_mouse_buttons(PairMouse *mouse) {
+    if (mouse.capture && mouse_callback && pointer_window) {
+        for (int b = 0; b <= GLFW_MOUSE_BUTTON_LAST; b++) {
+            if (!(mouse.buttons & (1u << b))) continue;
+            mouse.buttons &= ~(1u << b);
+            mouse_callback((GLFWwindow *)pointer_window, mouse.participant, mouse.capture, mouse.position.x,
+                mouse.position.y, b, false, mouse.buttons, 0, 0, 0);
+        }
+        mouse.capture = 0;
+    }
     if (pointer_window && mouse.delivered) {
         PairMouse *previous = dispatch_mouse;
         dispatch_mouse = mouse;
@@ -190,11 +213,12 @@ _glfwCocoaSuspendPairPointers(void) {
     PairMouse *owner = drag_owner;
     drag_owner = nil;
     release_mouse_buttons(owner);
-    pointer_window = NULL;
     for (PairMouse *mouse in mice) {
+        release_mouse_buttons(mouse);
         mouse.located = false;
         mouse.buttons = 0;
     }
+    pointer_window = NULL;
     suspending_pointers = false;
 }
 
@@ -240,11 +264,21 @@ _glfwCocoaUpdatePairPointers(void) {
 static void
 deliver_pointer(PairMouse *mouse, int button, bool down, double scroll_x, double scroll_y) {
     _GLFWwindow *window = pointer_window;
-    if (!window || !pointer_overlay || mouse.unused || (drag_owner && drag_owner != mouse)) return;
+    if (!window || !pointer_overlay || mouse.unused) return;
+    const int mods = _glfwCocoaTranslateModifierFlags(_glfwCocoaPairPointerFlags(mouse.participant));
+    if (mouse_callback && mouse.participant && !mouse.delivered) {
+        const uint64_t capture = mouse.capture;
+        const uint64_t target = mouse_callback((GLFWwindow *)window, mouse.participant, capture, mouse.position.x,
+            mouse.position.y, button, down, mouse.buttons, mods, scroll_x, scroll_y);
+        if (capture || target) {
+            mouse.capture = mouse.buttons ? (capture ? capture : target) : 0;
+            return;
+        }
+    }
+    if (drag_owner && drag_owner != mouse) return;
     PairMouse *previous = dispatch_mouse;
     dispatch_mouse = mouse;
     _glfwInputCursorPos(window, mouse.position.x, mouse.position.y);
-    const int mods = _glfwCocoaTranslateModifierFlags(_glfwCocoaPairPointerFlags(mouse.participant));
     if (pointer_window == window && button >= 0) {
         const unsigned flag = 1u << button;
         if (down && !(mouse.delivered & flag)) {
@@ -259,7 +293,7 @@ deliver_pointer(PairMouse *mouse, int button, bool down, double scroll_x, double
             _glfwInputMouseClick(window, button, GLFW_RELEASE, mods);
         }
     } else if (pointer_window == window && (scroll_x != 0 || scroll_y != 0)) {
-        GLFWScrollEvent event = {.x_offset = scroll_x, .y_offset = scroll_y, .unscaled = {scroll_x, scroll_y},
+        GLFWScrollEvent event = {.participant = mouse.participant, .x_offset = scroll_x, .y_offset = scroll_y, .unscaled = {scroll_x, scroll_y},
             .offset_type = GLFW_SCROLL_OFFSET_LINES, .keyboard_modifiers = mods};
         _glfwInputScroll(window, &event);
     }
@@ -320,8 +354,11 @@ _glfwCocoaPairingMouseValue(IOHIDDeviceRef device, IOHIDElementRef element, CFIn
 void
 _glfwCocoaUnpairKeyboard(uint64_t participant) {
     if (!participant) return;
+    for (NSNumber *tablet in [tablet_participants allKeysForObject:@(participant)])
+        [tablet_participants removeObjectForKey:tablet];
     for (PairMouse *mouse in mice) {
         if (mouse.participant == participant) {
+            release_mouse_buttons(mouse);
             mouse.participant = 0;
             break;
         }
@@ -407,6 +444,7 @@ _glfwCocoaFilterPairPointerEvent(NSEvent *event) {
                                        fmax(0, fmin(1, pos.y / trial_panel.contentView.bounds.size.height)));
             tablet_pressure = event.pressure;
         }
+        [trial_panel updateSelection:nil];
         trial_view.needsDisplay = YES;
     }
     return pointer_overlay && !tablet && event.window == pointer_window->ns.object ? nil : event;
@@ -555,17 +593,19 @@ pair_mouse(PairMouse *mouse, uint64_t keyboard) {
     if (!mouse || mouse.unused || !_glfwCocoaTrialKeyboardAvailable(keyboard) || mouse.participant == keyboard) return;
     for (PairMouse *other in mice) {
         if (other.participant == keyboard) {
+            release_mouse_buttons(other);
             other.participant = mouse.participant;
             break;
         }
     }
+    release_mouse_buttons(mouse);
     mouse.participant = keyboard;
 }
 
 static void
 set_mouse_unused(PairMouse *mouse, bool unused) {
     mouse.unused = unused;
-    if (unused) mouse.participant = 0;
+    if (unused) { release_mouse_buttons(mouse); mouse.participant = 0; }
 }
 
 static NSString *
@@ -600,6 +640,8 @@ step_choice(NSPopUpButton *picker, NSInteger increment) {
     unused_mouse_checkbox.enabled = mouse != nil;
     unused_mouse_checkbox.state = mouse.unused ? NSControlStateValueOn : NSControlStateValueOff;
     pair_button.enabled = keyboard_available && mouse && !mouse.unused && mouse.participant != keyboard;
+    pair_tablet.enabled = observed_tablet && keyboard_available;
+    pair_tablet.title = _glfwCocoaTabletParticipant(observed_tablet) == keyboard && keyboard ? @"Unpair tablet" : @"Pair tablet";
     unpair_button.enabled = mouse.participant != 0;
 }
 
@@ -629,6 +671,16 @@ step_choice(NSPopUpButton *picker, NSInteger increment) {
     [self updateSelection:nil];
 }
 
+- (void)pairTablet:(id)sender UNUSED {
+    uint64_t keyboard = selected_keyboard();
+    if (!observed_tablet || !_glfwCocoaTrialKeyboardAvailable(keyboard)) return;
+    if (!tablet_participants) tablet_participants = [[NSMutableDictionary alloc] init];
+    if (_glfwCocoaTabletParticipant(observed_tablet) == keyboard)
+        [tablet_participants removeObjectForKey:@(observed_tablet)];
+    else tablet_participants[@(observed_tablet)] = @(keyboard);
+    [self refreshDevices];
+}
+
 - (void)pairSelected:(id)sender UNUSED {
     if (!pair_button.enabled) return;
     pair_mouse(selected_mouse(), selected_keyboard());
@@ -638,6 +690,7 @@ step_choice(NSPopUpButton *picker, NSInteger increment) {
 - (void)unpairSelected:(id)sender UNUSED {
     PairMouse *mouse = selected_mouse();
     if (!mouse.participant) return;
+    release_mouse_buttons(mouse);
     mouse.participant = 0;
     [self refreshDevices];
 }
@@ -715,6 +768,9 @@ make_trial_panel(void) {
     unpair_button = [NSButton buttonWithTitle:@"Unpair" target:trial_panel action:@selector(unpairSelected:)];
     unpair_button.frame = NSMakeRect(528, 102, 88, 28);
     [content addSubview:unpair_button];
+    pair_tablet = [NSButton buttonWithTitle:@"Pair tablet" target:trial_panel action:@selector(pairTablet:)];
+    pair_tablet.frame = NSMakeRect(624, 102, 144, 28);
+    [content addSubview:pair_tablet];
     NSTextField *instructions = [NSTextField labelWithString:@"← → keyboard     ↑ ↓ mouse     Return pairs     Delete unpairs     Esc closes"];
     instructions.frame = NSMakeRect(18, 43, 756, 20);
     [content addSubview:instructions];
@@ -772,6 +828,9 @@ _glfwCocoaClosePairing(void) {
     keyboard_activity = nil;
     [trial_tablets release];
     trial_tablets = nil;
+    [tablet_participants release];
+    tablet_participants = nil;
+    pair_tablet = nil;
     [mice release];
     mice = nil;
     next_mouse = 0;

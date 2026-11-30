@@ -575,6 +575,9 @@ load_glfw(const char* path) {
     *(void **) (&glfwCocoaToggleInputTrial_impl) = dlsym(handle, "glfwCocoaToggleInputTrial");
     if (glfwCocoaToggleInputTrial_impl == NULL) dlerror(); // clear error indicator
 
+    *(void **) (&glfwCocoaSetPairMouseCallback_impl) = dlsym(handle, "glfwCocoaSetPairMouseCallback");
+    if (glfwCocoaSetPairMouseCallback_impl == NULL) dlerror();
+
     *(void **) (&glfwCocoaSetPairPointerPaneCallback_impl) = dlsym(handle, "glfwCocoaSetPairPointerPaneCallback");
     if (glfwCocoaSetPairPointerPaneCallback_impl == NULL) dlerror(); // clear error indicator
 

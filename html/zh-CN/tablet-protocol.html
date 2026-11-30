@@ -283,6 +283,8 @@
 <li class="toctree-l2"><a class="reference internal" href="pointer-image-protocol.html">图像指针扩展</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ink-protocol.html">终端侧墨迹</a></li>
 <li class="toctree-l2"><a class="reference internal" href="notification-routing.html">Desktop notification routing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="selection-protocol.html">Application selection protocol</a></li>
+<li class="toctree-l2"><a class="reference internal" href="application-actions-protocol.html">Application commands</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ssh-agent-protocol.html">SSH agent transport</a></li>
 <li class="toctree-l2"><a class="reference internal" href="accessibility.html">无障碍功能</a></li>
 <li class="toctree-l2"><a class="reference internal" href="vector-protocol.html">矢量图像</a></li>
@@ -344,6 +346,9 @@
 <p><span class="versionmodified added">在 0.50.0 版本加入.</span></p>
 </div>
 <p>笔和手指包含远超鼠标协议表达能力的信息：压力、倾斜、笔杆旋转、正在使用笔的哪一端、悬停、多个同时接触的手指，以及手指在玻璃上的形状。数位板在笔之外还有按键、触控环和旋钮。数位板指针协议是报告所有这些信息的开放终端扩展，支持绘图数位板、数位屏、触摸屏和触控板，并为设备测量的其他信息预留扩展空间。它不专属于任何终端：silkie（本 kitty 分支）实现了它，本页是其规范。目标与其他扩展相同：小巧、低干扰、易于实现，不改变 TTY 的本质。</p>
+<p>Input from an assigned device can include <code class="docutils literal notranslate"><span class="pre">participant=N</span></code>, the nonzero
+unsigned 64-bit ID used by <a class="reference internal" href="window-actions.html#keyboard-sharing"><span class="std std-ref">Pair Programming</span></a>. The
+field is optional. An unassigned input source omits it.</p>
 <section id="framing">
 <h2>消息封装<a class="headerlink" href="#framing" title="链接到此标题。">¶</a></h2>
 <p>帧使用带有 <code class="docutils literal notranslate"><span class="pre">tablet-pointer</span></code> 选择器的 <code class="docutils literal notranslate"><span class="pre">OSC</span> <span class="pre">777</span></code>：:</p>

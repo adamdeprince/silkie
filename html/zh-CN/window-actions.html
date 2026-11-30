@@ -283,6 +283,8 @@
 <li class="toctree-l2"><a class="reference internal" href="pointer-image-protocol.html">图像指针扩展</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ink-protocol.html">终端侧墨迹</a></li>
 <li class="toctree-l2"><a class="reference internal" href="notification-routing.html">Desktop notification routing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="selection-protocol.html">Application selection protocol</a></li>
+<li class="toctree-l2"><a class="reference internal" href="application-actions-protocol.html">Application commands</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ssh-agent-protocol.html">SSH agent transport</a></li>
 <li class="toctree-l2"><a class="reference internal" href="accessibility.html">无障碍功能</a></li>
 <li class="toctree-l2"><a class="reference internal" href="vector-protocol.html">矢量图像</a></li>
@@ -388,8 +390,10 @@
 </section>
 <section id="keyboard-participant-reports">
 <h3>键盘参与者报告<a class="headerlink" href="#keyboard-participant-reports" title="链接到此标题。">¶</a></h3>
-<p>终端程序可以通过 <code class="docutils literal notranslate"><span class="pre">keyboard-participants.1</span></code> 能力为自己的窗格订阅附带参与者标识符的输入。用 <code class="docutils literal notranslate"><span class="pre">OSC</span> <span class="pre">777;keyboard-participants;v=1:op=mode</span> <span class="pre">ST</span></code> 查询或设置订阅，可追加 <code class="docutils literal notranslate"><span class="pre">:mode=0</span></code> 或 <code class="docutils literal notranslate"><span class="pre">:mode=1</span></code>。终端会回复订阅状态。macOS 上的 <code class="docutils literal notranslate"><span class="pre">op=query:id=N</span></code> 查询会返回 <code class="docutils literal notranslate"><span class="pre">op=cap:id=N:caps=1:mode=M</span></code>。</p>
+<p>终端程序可以通过 <code class="docutils literal notranslate"><span class="pre">keyboard-participants.1</span></code> 能力为自己的窗格订阅附带参与者标识符的输入。用 <code class="docutils literal notranslate"><span class="pre">OSC</span> <span class="pre">777;keyboard-participants;v=1:op=mode</span> <span class="pre">ST</span></code> 查询或设置订阅，可追加 <code class="docutils literal notranslate"><span class="pre">:mode=0</span></code> 或 <code class="docutils literal notranslate"><span class="pre">:mode=1</span></code>。终端会回复订阅状态。macOS 上的 <code class="docutils literal notranslate"><span class="pre">op=query:id=N</span></code> 查询会返回 <code class="docutils literal notranslate"><span class="pre">op=cap:id=N:caps=1:mode=M:mouse=1</span></code>。</p>
 <p>订阅报告后，程序便可接收使用者通过结对编程分配的键盘输入。终端先发送 <code class="docutils literal notranslate"><span class="pre">op=reset</span></code>，再为已分配到窗格的各键盘发送 <code class="docutils literal notranslate"><span class="pre">op=join:participant=N</span></code>。重新分配时，参与者在会话中的标识符不变，旧窗格收到 <code class="docutils literal notranslate"><span class="pre">op=leave</span></code>，新窗格收到 <code class="docutils literal notranslate"><span class="pre">op=join</span></code>。这些报告不包含硬件标识符。按键事件使用 <code class="docutils literal notranslate"><span class="pre">op=key:participant=N:data=BASE64</span></code>。载荷为一条完整的 <a class="reference external" href="https://sw.kovidgoyal.net/kitty/keyboard-protocol/">kitty 键盘报告</a>，包含可用的事件类型、备用按键和关联文本。</p>
+<p>如需接收配对鼠标的报告，请设置 <code class="docutils literal notranslate"><span class="pre">op=mode:mode=1:mouse=1</span></code>。能力回复中的 <code class="docutils literal notranslate"><span class="pre">mouse=1</span></code> 表示支持此功能。每个配对鼠标发送 <code class="docutils literal notranslate"><span class="pre">op=mouse:participant=N:px=X:py=Y:code=C:press=P:buttons=B:steps=S</span></code>。坐标以窗格左上角为原点，单位是像素。code 使用 SGR 按键、移动、滚轮和修饰键标志。释放按键时 press 为零。buttons 是按住的按键掩码（第 0、1、2 位分别表示左键、右键和中键）。滚动时 steps 是滚轮刻度数，其他事件为一。每个鼠标在拖动时保持自己的目标窗格。按下配对鼠标的左键时，先分配键盘焦点，再发送鼠标报告。</p>
+<p>如需分配数位板，请在输入试验面板中将笔靠近数位板，选择键盘，然后点击 <strong>Pair tablet</strong>。同一按钮可取消分配。数位板指针、触摸、滚动和手势报告在输入源有关联键盘时可以携带可选的 <code class="docutils literal notranslate"><span class="pre">participant=N</span></code> 字段。</p>
 <p>关闭报告时，每个窗格接收其请求的普通终端输入。常规终端焦点报告仍表示窗口和窗格的焦点。共享窗格中的程序可以通过参与者报告追踪已分配的使用者。传输和重置规则见 <a class="reference internal" href="extension-framing.html"><span class="doc">OSC 777 扩展封装</span></a>。</p>
 </section>
 </section>

@@ -284,6 +284,8 @@
 <li class="toctree-l2"><a class="reference internal" href="pointer-image-protocol.html">Image pointer extension</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ink-protocol.html">Terminal-side ink</a></li>
 <li class="toctree-l2"><a class="reference internal" href="notification-routing.html">Desktop notification routing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="selection-protocol.html">Application selection protocol</a></li>
+<li class="toctree-l2"><a class="reference internal" href="application-actions-protocol.html">Application commands</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ssh-agent-protocol.html">SSH agent transport</a></li>
 <li class="toctree-l2"><a class="reference internal" href="accessibility.html">Accessibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="vector-protocol.html">Vector images</a></li>
@@ -446,7 +448,7 @@ still need a match and confirms when every device in use has one.</p>
 is open. In full-screen Pair Programming, each relative HID mouse in use has
 its own pointer in the focused Silkie window. If no such mouse is in use,
 Silkie keeps the shared pointer. Clicking a pane with a paired pointer sets
-that keyboard’s focus to the pane. The terminal mouse protocol carries one
+that keyboard’s focus to the pane. The legacy terminal mouse protocol carries one
 stream of mouse events, so the mouse holding a button owns its drag while the
 other pointers can still move. Tablet pens use their existing tablet input path.</p>
 </section>
@@ -456,7 +458,7 @@ other pointers can still move. Tablet pens use their existing tablet input path.
 subscribe to tagged input for its pane. It can read or set that subscription using
 <code class="docutils literal notranslate"><span class="pre">OSC</span> <span class="pre">777;keyboard-participants;v=1:op=mode</span> <span class="pre">ST</span></code> with an optional
 <code class="docutils literal notranslate"><span class="pre">:mode=0</span></code> or <code class="docutils literal notranslate"><span class="pre">:mode=1</span></code>. The terminal replies with the subscription state.
-A query with <code class="docutils literal notranslate"><span class="pre">op=query:id=N</span></code> returns <code class="docutils literal notranslate"><span class="pre">op=cap:id=N:caps=1:mode=M</span></code>
+A query with <code class="docutils literal notranslate"><span class="pre">op=query:id=N</span></code> returns <code class="docutils literal notranslate"><span class="pre">op=cap:id=N:caps=1:mode=M:mouse=1</span></code>
 on macOS.</p>
 <p>Subscribing to reports registers the program to receive input from keyboards
 the user assigns through Pair Programming. It sends <code class="docutils literal notranslate"><span class="pre">op=reset</span></code> followed by
@@ -467,6 +469,18 @@ session-local ID when reassigned, with <code class="docutils literal notranslate
 An event uses <code class="docutils literal notranslate"><span class="pre">op=key:participant=N:data=BASE64</span></code>. The payload is one
 complete <a class="reference external" href="https://sw.kovidgoyal.net/kitty/keyboard-protocol/">kitty keyboard report</a>
 with event type, alternate keys, and associated text when available.</p>
+<p>To receive paired mice as well, set <code class="docutils literal notranslate"><span class="pre">op=mode:mode=1:mouse=1</span></code>. A capability
+reply with <code class="docutils literal notranslate"><span class="pre">mouse=1</span></code> advertises support. Each paired mouse sends
+<code class="docutils literal notranslate"><span class="pre">op=mouse:participant=N:px=X:py=Y:code=C:press=P:buttons=B:steps=S</span></code>.
+Coordinates are zero-based pane-local pixels. The code uses SGR button,
+motion, wheel and modifier bits. Press is zero on release. Buttons is the
+held-button mask (left, right, middle in bits 0, 1, 2). Steps counts wheel
+detents and is one otherwise. Each mouse keeps its own drag target.
+A paired left press assigns its keyboard before the mouse report.</p>
+<p>To assign a tablet, bring its pen into proximity in Input Trial, select a
+keyboard and click <strong>Pair tablet</strong>. The same control clears the assignment.
+Tablet-pointer, touch, scroll and gesture reports can carry an optional
+<code class="docutils literal notranslate"><span class="pre">participant=N</span></code> when the input source supplies an assignment.</p>
 <p>Without reporting, each pane receives the ordinary terminal input it requested.
 The regular terminal focus reports continue to reflect window and pane focus.
 Use the participant reports to track the users assigned to a shared pane.

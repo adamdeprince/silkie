@@ -331,6 +331,7 @@ void _glfwCocoaSuspendPairPointerWindow(_GLFWwindow *window);
 bool _glfwCocoaPairPointerPosition(_GLFWwindow *window, double *x, double *y);
 #ifdef __OBJC__
 NSEvent *_glfwCocoaFilterPairPointerEvent(NSEvent *event);
+uint64_t _glfwCocoaTabletParticipant(uint64_t tablet);
 NSUInteger _glfwCocoaPairPointerFlags(uint64_t participant);
 int _glfwCocoaTranslateModifierFlags(NSUInteger flags);
 #endif

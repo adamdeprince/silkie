@@ -415,6 +415,43 @@ set_callback_window(GLFWwindow *w) {
 }
 
 #ifdef __APPLE__
+static uint64_t
+pair_mouse(GLFWwindow *window, uint64_t participant, uint64_t capture, double x, double y, int button, bool down,
+           unsigned buttons, int mods, double wheel_x, double wheel_y) {
+    OSWindow *previous = global_state.callback_os_window;
+    uint64_t target = 0;
+    if (set_callback_window(window)) {
+        OSWindow *osw = global_state.callback_os_window;
+        const double old_x = osw->mouse_x, old_y = osw->mouse_y;
+        set_os_window_mouse_position(osw, x, y);
+        Window *w = window_for_window_id(capture ? capture : pane_at_mouse_position());
+        Screen *s = w ? w->render_data.screen : NULL;
+        if (s && (s->keyboard_participant_events & 2)) {
+            if (button == GLFW_MOUSE_BUTTON_LEFT && down)
+                glfwCocoaSetPairedKeyboardPane(participant, w->id, route_keyboard_participant);
+            double px = osw->mouse_x - w->render_data.geometry.left, py = osw->mouse_y - w->render_data.geometry.top;
+            screen_unmagnify_point(s, &px, &py, w->render_data.geometry.right - w->render_data.geometry.left,
+                w->render_data.geometry.bottom - w->render_data.geometry.top);
+            screen_logical_pointer(s, &px, &py, 1.);
+            int code;
+            if (wheel_y != 0 || wheel_x != 0) code = wheel_y != 0 ? (wheel_y > 0 ? 64 : 65) : (wheel_x > 0 ? 66 : 67);
+            else {
+                int b = button >= 0 ? button : buttons ? __builtin_ctz(buttons) : -1;
+                code = b < 0 ? 3 : b == 1 ? 2 : b == 2 ? 1 : b >= 3 ? 128 + b - 3 : b;
+                if (button < 0) code |= 32;
+            }
+            code |= (mods & GLFW_MOD_SHIFT ? 4 : 0) | (mods & GLFW_MOD_ALT ? 8 : 0) | (mods & GLFW_MOD_CONTROL ? 16 : 0);
+            screen_participant_mouse(s, participant, px, py, code, button < 0 || down, buttons,
+                (int)MIN(INT_MAX, MAX(1., fabs(wheel_y != 0 ? wheel_y : wheel_x))));
+            target = w->id;
+        }
+        osw->mouse_x = old_x;
+        osw->mouse_y = old_y;
+    }
+    global_state.callback_os_window = previous;
+    return target;
+}
+
 static void
 pair_pointer_focus(GLFWwindow *window, uint64_t participant) {
     OSWindow *previous = global_state.callback_os_window;
@@ -3391,6 +3428,7 @@ glfw_init(PyObject UNUSED *self, PyObject *args) {
     if (ok) {
 #ifdef __APPLE__
         glfwSetCocoaURLOpenCallback(apple_url_open_callback);
+        if (glfwCocoaSetPairMouseCallback && glfwCocoaSetPairedKeyboardPane) glfwCocoaSetPairMouseCallback(pair_mouse);
         if (glfwCocoaSetPairPointerPaneCallback && glfwCocoaSetPairedKeyboardPane)
             glfwCocoaSetPairPointerPaneCallback(pair_pointer_focus);
 #else

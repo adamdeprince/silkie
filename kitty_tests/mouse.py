@@ -903,6 +903,30 @@ class TestMouse(BaseTest):
         parse_bytes(s, b'\x1b]777;gesture;v=1:op=query:id=2147483648\x1b\\')
         self.ae(c.wtcbuf, b'')
 
+    def test_pointer_participants(self):
+        from kitty.fast_data_types import send_scroll_report
+        self.set_options()
+        s = self.create_screen()
+        owner = 2**64 - 1
+        for selector, mode in [('tablet-pointer', 3), ('scroll', 1), ('gesture', 1)]:
+            parse_bytes(s, f'\x1b]777;{selector};v=1:op=mode:mode={mode}\x1b\\'.encode())
+        for emit in (
+            lambda: send_pointer_device(s, 7, participant=owner),
+            lambda: send_pointer_report(s, 1, 1, 7, 0, 15, 80, participant=owner),
+            lambda: send_pointer_report(s, 2, 1, 8, 1, 20, 30, participant=owner),
+            lambda: send_scroll_report(s, 0, 1, participant=owner),
+            lambda: send_gesture_report(s, 1, 1, 256, 512, participant=owner),
+        ):
+            s.callbacks.clear()
+            self.assertTrue(emit())
+            self.assertIn(f':participant={owner}'.encode(), s.callbacks.wtcbuf)
+
+        for who, phase in ((7, 1), (owner, 2), (7, 3), (owner, 3)):
+            s.callbacks.clear()
+            self.assertTrue(send_gesture_report(s, 1, phase, 256, 512, participant=who))
+            self.assertEqual(s.callbacks.wtcbuf.count(b'op=event:'), 1)
+            self.assertIn(f':participant={who}'.encode(), s.callbacks.wtcbuf)
+
     def test_tablet_protocol(self):
         from kitty.constants import is_macos
 

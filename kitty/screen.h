@@ -60,6 +60,7 @@ typedef enum PointerMode {
 
 // A tablet pointer protocol event, see docs/tablet-protocol.rst
 typedef struct PointerReport {
+    uint64_t participant;
     int kind, phase, contact, x, y, mods, tool, p, tx, ty, twist, tangent, z, dist, wheel, wclicks, src, major, minor, angle, w, h;
     int rx, ry;  // where a tool is on the surface of its tablet, with bit 256 of valid
     int grip;    // how hard the barrel of a tool is held, with bit 512 of valid
@@ -96,6 +97,7 @@ typedef struct InkStroke {
 
 // A tool or a pad as it is described to the program before its first report
 typedef struct PointerDevice {
+    uint64_t participant;
     int kind, tool;
     unsigned axes, vid, pid;
     uint64_t device, serial, hwid;
@@ -124,6 +126,7 @@ typedef struct PointerDevice {
 
 // Something done with a tool that is not a button held down
 typedef struct PointerAction {
+    uint64_t participant;
     // state is 1 when the action began, 0 when it ended, 2 while it goes on
     // and -1 when it does not last
     int action, state, x, y, mods;
@@ -138,6 +141,7 @@ typedef enum PointerPadControl { PAD_BUTTON = 1, PAD_RING, PAD_STRIP, PAD_DIAL, 
 
 // A report of one control of a tablet pad
 typedef struct PointerPad {
+    uint64_t participant;
     PointerPadControl control;
     int index;  // of the button, ring, strip or dial, or for PAD_GROUP of the group
     // Whether the button is down, the angle of the ring, the position on the
@@ -160,8 +164,8 @@ typedef struct {
 
 // A trackpad gesture in progress, see docs/gesture-protocol.rst
 typedef struct GestureState {
-    bool active;
-    int x, y, mods;
+    uint64_t participant;
+    int kind, x, y, mods;
     unsigned fingers;  // zero when the system does not say
     double total;
 } GestureState;
@@ -349,7 +353,8 @@ typedef struct {
     CursorRenderInfo cursor_render_info;
     struct {
         unsigned mode;  // the kinds of gesture the child asked for, see docs/gesture-protocol.rst, 0 when off
-        GestureState gestures[6];  // indexed by GestureKind
+        GestureState *active;  // indexed by participant and kind
+        size_t count, capacity;
     } gesture;
 
     DisableLigature disable_ligatures;
@@ -359,7 +364,7 @@ typedef struct {
     bool has_focus;
     uint8_t visibility_state; // 0 = unknown, 1 = potentially visible, 2 = not visible
     bool display_events; // display protocol mode, see docs/display-protocol.rst
-    bool keyboard_participant_events;
+    uint8_t keyboard_participant_events; // bit 0 keyboard reports, bit 1 paired mouse reports
     bool low_latency; // skip input batching for this window, see docs/latency-protocol.rst
     struct {
         bool on, pending; // frame presentation feedback, see docs/frame-protocol.rst
@@ -617,8 +622,10 @@ typedef enum GestureKind { GESTURE_PINCH = 1, GESTURE_ROTATE, GESTURE_SWIPE, GES
 typedef enum GesturePhase { GESTURE_BEGIN = 1, GESTURE_UPDATE, GESTURE_END, GESTURE_CANCEL } GesturePhase;
 void screen_gesture_osc(Screen *self, const char *data, size_t sz);
 void screen_gesture_cancel(Screen *self);
+void screen_gesture_free(Screen *self);
+bool screen_participant_mouse(Screen *, uint64_t participant, double px, double py, int code, bool press, unsigned buttons, int steps);
 bool screen_gesture_report(
-    Screen *self, int kind, int phase, monotonic_t timestamp, bool fine, int x, int y, int mods, double delta, int dx, int dy, unsigned fingers);
+    Screen *self, int kind, int phase, monotonic_t timestamp, bool fine, int x, int y, int mods, double delta, int dx, int dy, unsigned fingers, uint64_t participant);
 bool screen_is_cursor_visible(const Screen *self);
 unsigned screen_multi_cursor_count(const Screen *self);
 bool screen_selection_range_for_line(Screen *self, index_type y, index_type *start, index_type *end);

@@ -79,7 +79,7 @@ msgstr "可以使用任意鼠标操作两个设备选择框。在任意键盘上
 msgid "Select a device and check **Unused keyboard** or **Unused mouse** to exclude it from matching. **Option-K** and **Option-M** toggle these checkboxes. Marking a device unused clears its match and, for a keyboard, its pane focus. Clear the checkbox to make the device available for a new match. Both devices still respond in Input Trial. The panel shows how many keyboards and mice still need a match and confirms when every device in use has one."
 msgstr "选择设备后，勾选 **Unused keyboard（不使用此键盘）** 或 **Unused mouse（不使用此鼠标）**，即可将其从配对中排除。可用 **Option-K** 和 **Option-M** 切换勾选状态。标记为不使用时，设备的配对会解除；如果设备是键盘，也会清除其窗格焦点。取消勾选后，可以重新为设备配对。这两类设备仍会在输入试用中响应。面板会显示尚待配对的键盘和鼠标数量，并在所有使用中的设备都配对后给出提示。"
 
-msgid "Silkie uses the shared macOS pointer in windowed mode and while Input Trial is open. In full-screen Pair Programming, each relative HID mouse in use has its own pointer in the focused Silkie window. If no such mouse is in use, Silkie keeps the shared pointer. Clicking a pane with a paired pointer sets that keyboard's focus to the pane. The terminal mouse protocol carries one stream of mouse events, so the mouse holding a button owns its drag while the other pointers can still move. Tablet pens use their existing tablet input path."
+msgid "Silkie uses the shared macOS pointer in windowed mode and while Input Trial is open. In full-screen Pair Programming, each relative HID mouse in use has its own pointer in the focused Silkie window. If no such mouse is in use, Silkie keeps the shared pointer. Clicking a pane with a paired pointer sets that keyboard's focus to the pane. The legacy terminal mouse protocol carries one stream of mouse events, so the mouse holding a button owns its drag while the other pointers can still move. Tablet pens use their existing tablet input path."
 msgstr "在窗口模式下或打开输入试用面板时，Silkie 使用 macOS 的共享指针。全屏结对编程时，每只正在使用的相对定位 HID 鼠标在当前 Silkie 窗口中有独立指针。如果没有此类鼠标在使用，Silkie 会保留共享指针。通过已配对的指针点击某个窗格，会把对应键盘的焦点设置到该窗格。终端鼠标协议只传递一条鼠标事件流，因此按住按钮的鼠标会独占当前拖动操作，其他指针仍可移动。数位笔沿用现有的数位板输入方式。"
 
 #: docs/silkie/window-actions.rst:55
@@ -87,8 +87,8 @@ msgid "Keyboard participant reports"
 msgstr "键盘参与者报告"
 
 #: docs/silkie/window-actions.rst:57
-msgid "With the ``keyboard-participants.1`` capability, a terminal program can subscribe to tagged input for its pane. It can read or set that subscription using ``OSC 777;keyboard-participants;v=1:op=mode ST`` with an optional ``:mode=0`` or ``:mode=1``. The terminal replies with the subscription state. A query with ``op=query:id=N`` returns ``op=cap:id=N:caps=1:mode=M`` on macOS."
-msgstr "终端程序可以通过 ``keyboard-participants.1`` 能力为自己的窗格订阅附带参与者标识符的输入。用 ``OSC 777;keyboard-participants;v=1:op=mode ST`` 查询或设置订阅，可追加 ``:mode=0`` 或 ``:mode=1``。终端会回复订阅状态。macOS 上的 ``op=query:id=N`` 查询会返回 ``op=cap:id=N:caps=1:mode=M``。"
+msgid "With the ``keyboard-participants.1`` capability, a terminal program can subscribe to tagged input for its pane. It can read or set that subscription using ``OSC 777;keyboard-participants;v=1:op=mode ST`` with an optional ``:mode=0`` or ``:mode=1``. The terminal replies with the subscription state. A query with ``op=query:id=N`` returns ``op=cap:id=N:caps=1:mode=M:mouse=1`` on macOS."
+msgstr "终端程序可以通过 ``keyboard-participants.1`` 能力为自己的窗格订阅附带参与者标识符的输入。用 ``OSC 777;keyboard-participants;v=1:op=mode ST`` 查询或设置订阅，可追加 ``:mode=0`` 或 ``:mode=1``。终端会回复订阅状态。macOS 上的 ``op=query:id=N`` 查询会返回 ``op=cap:id=N:caps=1:mode=M:mouse=1``。"
 
 #: docs/silkie/window-actions.rst:64
 msgid "Subscribing to reports registers the program to receive input from keyboards the user assigns through Pair Programming. It sends ``op=reset`` followed by ``op=join:participant=N`` for the keyboards already assigned to the pane. A participant keeps the same session-local ID when reassigned, with ``op=leave`` sent to the old pane and ``op=join`` to the new pane. These reports carry no hardware identifiers. An event uses ``op=key:participant=N:data=BASE64``. The payload is one complete `kitty keyboard report <https://sw.kovidgoyal.net/kitty/keyboard-protocol/>`_ with event type, alternate keys, and associated text when available."
@@ -146,3 +146,9 @@ msgstr "升级会保留进程 PID 和 PTY 连接。Silkie 重新创建桌面窗�
 #: docs/silkie/window-actions.rst:52
 msgid "For remote-control setup, see `kitty's remote control manual <https://sw.kovidgoyal.net/kitty/remote-control/>`_."
 msgstr "有关远程控制的设置，请参阅 `kitty 的远程控制手册 <https://sw.kovidgoyal.net/kitty/remote-control/>`_。"
+
+msgid "To receive paired mice as well, set ``op=mode:mode=1:mouse=1``. A capability reply with ``mouse=1`` advertises support. Each paired mouse sends ``op=mouse:participant=N:px=X:py=Y:code=C:press=P:buttons=B:steps=S``. Coordinates are zero-based pane-local pixels. The code uses SGR button, motion, wheel and modifier bits. Press is zero on release. Buttons is the held-button mask (left, right, middle in bits 0, 1, 2). Steps counts wheel detents and is one otherwise. Each mouse keeps its own drag target. A paired left press assigns its keyboard before the mouse report."
+msgstr "如需接收配对鼠标的报告，请设置 ``op=mode:mode=1:mouse=1``。能力回复中的 ``mouse=1`` 表示支持此功能。每个配对鼠标发送 ``op=mouse:participant=N:px=X:py=Y:code=C:press=P:buttons=B:steps=S``。坐标以窗格左上角为原点，单位是像素。code 使用 SGR 按键、移动、滚轮和修饰键标志。释放按键时 press 为零。buttons 是按住的按键掩码（第 0、1、2 位分别表示左键、右键和中键）。滚动时 steps 是滚轮刻度数，其他事件为一。每个鼠标在拖动时保持自己的目标窗格。按下配对鼠标的左键时，先分配键盘焦点，再发送鼠标报告。"
+
+msgid "To assign a tablet, bring its pen into proximity in Input Trial, select a keyboard and click **Pair tablet**. The same control clears the assignment. Tablet-pointer, touch, scroll and gesture reports can carry an optional ``participant=N`` when the input source supplies an assignment."
+msgstr "如需分配数位板，请在输入试验面板中将笔靠近数位板，选择键盘，然后点击 **Pair tablet**。同一按钮可取消分配。数位板指针、触摸、滚动和手势报告在输入源有关联键盘时可以携带可选的 ``participant=N`` 字段。"

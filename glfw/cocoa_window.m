@@ -692,6 +692,7 @@ handleTabletEvent(_GLFWwindow *window, NSEvent *event) {
                 .keyboard_modifiers = translateFlags([event modifierFlags]),
                 .timestamp = eventTimestamp(event),
                 .timestamp_is_fine = true,
+                .participant = _glfwCocoaTabletParticipant(t->tablet),
                 .device = t->device_id,
             };
             _glfwInputTablet(window, &ev);
@@ -729,6 +730,7 @@ handleTabletEvent(_GLFWwindow *window, NSEvent *event) {
         .hardware_id = t ? t->hardware_id : 0,
         .vendor_id = t ? t->vendor_id : 0,
         .product_id = t ? t->product_id : 0,
+        .participant = t ? _glfwCocoaTabletParticipant(t->tablet) : 0,
         .tablet = t ? t->tablet : 0,
     };
     const bool consumed = _glfwInputTablet(window, &ev);
@@ -1450,6 +1452,7 @@ static void flush_focus_loss_text(_GLFWwindow *window);
             ev.device = 0;
             break;
         }
+        ev.participant = _glfwCocoaTabletParticipant(t->tablet);
         ev.device = t->device_id;
     }
     _glfwInputTablet(window, &ev);

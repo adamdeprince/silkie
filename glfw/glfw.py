@@ -93,6 +93,7 @@ def generate_wrappers(glfw_header: str) -> None:
     void glfwCocoaVisitKeyboardFocus(GLFWkeyboardfocusfun callback, void *context)
     bool glfwCocoaToggleKeyboardFocus(uint64_t participant, uint64_t target)
     void glfwCocoaToggleInputTrial(void)
+    void glfwCocoaSetPairMouseCallback(GLFWpairmousefun callback)
     void glfwCocoaSetPairPointerPaneCallback(GLFWpairpointerpanefun callback)
     bool glfwCocoaSetPairedKeyboardPane(uint64_t participant, uint64_t target, GLFWkeyboarddevicefun deliver)
     void glfwCocoaForgetKeyboardTarget(uint64_t target)

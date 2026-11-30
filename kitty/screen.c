@@ -1070,6 +1070,7 @@ dealloc(Screen *self) {
     free(self->extra_cursors.locations);
     free(self->paused_rendering.extra_cursors.locations);
     free(self->ink.strokes);
+    screen_gesture_free(self);
     free(self->pointer.contacts);
     free(self->pointer.pad_buttons);
     if (self->lc) {

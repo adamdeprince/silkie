@@ -6,6 +6,9 @@
  */
 
 #include "state.h"
+#ifdef __APPLE__
+#include "keys.h"
+#endif
 #include "screen.h"
 #include "charsets.h"
 #include "dnd.h"
@@ -1972,6 +1975,30 @@ scroll_delta(double offset, GLFWOffsetType type, unsigned cell_size) {
 // has the time of the event as t, in milliseconds on monotonic(), the clock of
 // every extension, and the microseconds past it when the system stamps its
 // events that finely: the same computation as for the tablet pointer protocol
+bool
+screen_participant_mouse(Screen *s, uint64_t participant, double px, double py, int code, bool press, unsigned buttons, int steps) {
+    if (!(s->keyboard_participant_events & 2) || !participant) return false;
+    // Wire fields are bounded by uint64, int32 coordinates and unsigned button bits.
+    char frame[sizeof("777;keyboard-participants;v=1:op=mouse:participant=18446744073709551615:px=-2147483648:py=-2147483648:code=2147483647:press=1:buttons=4294967295:steps=2147483647")];
+    snprintf(frame, sizeof(frame), "777;keyboard-participants;v=1:op=mouse:participant=%llu:px=%d:py=%d:code=%d:press=%d:buttons=%u:steps=%d",
+        (unsigned long long)participant, (int)floor(px), (int)floor(py), code, press, buttons,
+        steps);
+    write_escape_code_to_child(s, ESC_OSC, frame);
+    return true;
+}
+
+static void
+write_participant_pointer(Screen *screen, const char *report, uint64_t participant) {
+    if (!participant) { write_escape_code_to_child(screen, ESC_OSC, report); return; }
+    char *tagged = NULL;
+    if (asprintf(&tagged, "%s:participant=%llu", report, (unsigned long long)participant) < 0) {
+        log_error("Out of memory writing participant pointer report");
+        return;
+    }
+    write_escape_code_to_child(screen, ESC_OSC, tagged);
+    free(tagged);
+}
+
 static bool
 screen_scroll_report(Screen *screen, const GLFWScrollEvent *ev, double x, double y) {
     if (!screen->scroll_reports) return false;
@@ -1988,7 +2015,7 @@ screen_scroll_report(Screen *screen, const GLFWScrollEvent *ev, double x, double
         scroll_delta(ev->y_offset, ev->offset_type, screen->cell_size.height), coord(x), coord(y), mods, ev->offset_type == GLFW_SCROLL_OFFEST_HIGHRES ? 1 : 0,
         scroll_phase_code(ev));
 #undef coord
-    write_escape_code_to_child(screen, ESC_OSC, buf);
+    write_participant_pointer(screen, buf, ev->participant);
     return true;
 }
 
@@ -2000,10 +2027,10 @@ send_scroll_report(PyObject *self UNUSED, PyObject *args, PyObject *kw) {
     unsigned long long t = 0;
     double x = 0, y = 0;
     // t is in milliseconds and tu in microseconds past it, absent when negative
-    static const char *kwlist[] = {"screen", "x_offset", "y_offset", "offset_type", "momentum", "phase", "mods", "x", "y", "t", "tu", NULL};
+    static const char *kwlist[] = {"screen", "x_offset", "y_offset", "offset_type", "momentum", "phase", "mods", "x", "y", "t", "tu", "participant", NULL};
     if (!PyArg_ParseTupleAndKeywords(
-            args, kw, "O!dd|iiiiddKi", (char **)kwlist, &Screen_Type, &screen, &ev.x_offset, &ev.y_offset, &offset_type, &momentum, &phase,
-            &ev.keyboard_modifiers, &x, &y, &t, &tu))
+            args, kw, "O!dd|iiiiddKiK", (char **)kwlist, &Screen_Type, &screen, &ev.x_offset, &ev.y_offset, &offset_type, &momentum, &phase,
+            &ev.keyboard_modifiers, &x, &y, &t, &tu, &ev.participant))
         return NULL;
     ev.timestamp = (monotonic_t)t * MONOTONIC_T_1e6 + (monotonic_t)MAX(tu, 0) * MONOTONIC_T_1e3;
     ev.timestamp_is_fine = tu >= 0;
@@ -2184,8 +2211,22 @@ scroll_event(const GLFWScrollEvent *ev) {
 // Gestures {{{
 // The trackpad gesture protocol, see docs/gesture-protocol.rst
 
-static id_type gesture_window_ids[GESTURE_HOLD + 1];  // the window that captured the gesture in progress, by GestureKind
-static id_type magnifier_pinch_window;
+typedef struct {
+    uint64_t participant;
+    int kind;
+    id_type window;
+    bool magnifying;
+} GestureCapture;
+
+static struct {
+    GestureCapture *items;
+    size_t count, capacity;
+} gesture_captures;
+
+static void
+remove_gesture_capture(size_t index) {
+    gesture_captures.items[index] = gesture_captures.items[--gesture_captures.count];
+}
 
 // The mode bit that asks for a kind of gesture: 1 for the kinds a window
 // system recognizes from moving fingers, 2 for the hold
@@ -2208,7 +2249,7 @@ write_gesture_time(char *buf, size_t sz, monotonic_t timestamp, bool fine) {
 static void
 write_gesture_report(
     Screen *screen, int kind, int phase, monotonic_t timestamp, bool fine, int x, int y, int mods, double delta, double total, int dx, int dy,
-    unsigned fingers) {
+    unsigned fingers, uint64_t participant) {
     char buf[256];
     int n = snprintf(buf, sizeof(buf), "777;gesture;v=1:op=event:kind=%d:phase=%d", kind, phase);
     n += write_gesture_time(buf + n, sizeof(buf) - n, timestamp, fine);
@@ -2219,7 +2260,7 @@ write_gesture_report(
         case GESTURE_SWIPE: n += snprintf(buf + n, sizeof(buf) - n, ":dx=%d:dy=%d", dx, dy); break;
     }
     if (fingers) snprintf(buf + n, sizeof(buf) - n, ":fingers=%u", fingers);
-    write_escape_code_to_child(screen, ESC_OSC, buf);
+    write_participant_pointer(screen, buf, participant);
 }
 
 // The pane-relative extension coordinates are signed 1/256 pixel samples.
@@ -2235,23 +2276,33 @@ logical_subpixel_point(Screen *s, int *x, int *y) {
 
 bool
 screen_gesture_report(
-    Screen *screen, int kind, int phase, monotonic_t timestamp, bool fine, int x, int y, int mods, double delta, int dx, int dy, unsigned fingers) {
+    Screen *screen, int kind, int phase, monotonic_t timestamp, bool fine, int x, int y, int mods, double delta, int dx, int dy, unsigned fingers, uint64_t participant) {
     if (kind < GESTURE_PINCH || kind > GESTURE_HOLD || !(screen->gesture.mode & gesture_mode_bit(kind))) return false;
     logical_subpixel_point(screen, &x, &y);
-    GestureState *g = screen->gesture.gestures + kind;
+    size_t i = 0;
+    while (i < screen->gesture.count &&
+           (screen->gesture.active[i].kind != kind || screen->gesture.active[i].participant != participant)) ++i;
+    bool active = i < screen->gesture.count;
+    if (!active) {
+        if (phase != GESTURE_BEGIN) return false;
+        ensure_space_for(&screen->gesture, active, GestureState, i + 1, capacity, 4, false);
+        screen->gesture.count++;
+    }
+    GestureState *g = screen->gesture.active + i;
     if (phase == GESTURE_BEGIN) {
-        if (g->active) write_gesture_report(screen, kind, GESTURE_CANCEL, timestamp, fine, g->x, g->y, g->mods, 0, g->total, 0, 0, g->fingers);
-        g->active = true;
+        if (active) write_gesture_report(screen, kind, GESTURE_CANCEL, timestamp, fine, g->x, g->y, g->mods, 0, g->total, 0, 0, g->fingers, g->participant);
+        g->kind = kind;
         g->total = kind == GESTURE_PINCH ? 1 : 0;
+        g->participant = participant;
         g->fingers = fingers;  // the system tells the number of fingers when a gesture begins
-    } else if (!g->active) return false;  // no gesture after a reset
+    }
     g->x = x;
     g->y = y;
     g->mods = mods;
     if (kind == GESTURE_PINCH) g->total *= 1 + delta;
     else g->total += delta;
-    write_gesture_report(screen, kind, phase, timestamp, fine, x, y, mods, delta, g->total, dx, dy, g->fingers);
-    if (phase >= GESTURE_END) g->active = false;
+    write_gesture_report(screen, kind, phase, timestamp, fine, x, y, mods, delta, g->total, dx, dy, g->fingers, g->participant);
+    if (phase >= GESTURE_END) *g = screen->gesture.active[--screen->gesture.count];
     return true;
 }
 
@@ -2260,12 +2311,23 @@ screen_gesture_report(
 void
 screen_gesture_cancel(Screen *screen) {
     const monotonic_t now = monotonic();
-    for (int kind = GESTURE_PINCH; kind <= GESTURE_HOLD; kind++) {
-        GestureState *g = screen->gesture.gestures + kind;
-        if (!g->active) continue;
-        g->active = false;
-        write_gesture_report(screen, kind, GESTURE_CANCEL, now, false, g->x, g->y, g->mods, 0, g->total, 0, 0, g->fingers);
+    for (int kind = GESTURE_PINCH; kind <= GESTURE_HOLD; ++kind) {
+        for (size_t i = 0; i < screen->gesture.count; ++i) {
+            GestureState *g = screen->gesture.active + i;
+            if (g->kind == kind)
+                write_gesture_report(screen, kind, GESTURE_CANCEL, now, false, g->x, g->y, g->mods, 0, g->total, 0, 0, g->fingers, g->participant);
+        }
     }
+    screen->gesture.count = 0;
+}
+
+void
+screen_gesture_free(Screen *screen) {
+    for (size_t i = 0; i < gesture_captures.count;) {
+        if (gesture_captures.items[i].window == screen->window_id) remove_gesture_capture(i);
+        else ++i;
+    }
+    free(screen->gesture.active);
 }
 
 // The gestures the window system delivers, whose bits are those of the
@@ -2303,29 +2365,40 @@ gesture_event(const GLFWGestureEvent *ev) {
     const OSWindow *osw = global_state.callback_os_window;
     Window *w = NULL;
     if (ev->kind < GLFW_GESTURE_PINCH || ev->kind > GLFW_GESTURE_HOLD) return false;
-    id_type *captured_by = gesture_window_ids + ev->kind;
+    size_t i = 0;
+    while (i < gesture_captures.count &&
+           (gesture_captures.items[i].kind != (int)ev->kind || gesture_captures.items[i].participant != ev->participant)) ++i;
     if (ev->phase == GLFW_GESTURE_BEGIN) {
+        if (i < gesture_captures.count) {
+            GestureCapture old = gesture_captures.items[i];
+            remove_gesture_capture(i);
+            Window *previous = window_for_window_id(old.window);
+            if (previous && !old.magnifying)
+                screen_gesture_report(previous->render_data.screen, ev->kind, GESTURE_CANCEL, ev->timestamp,
+                    ev->timestamp_is_fine, 0, 0, 0, 0, 0, 0, 0, ev->participant);
+        }
         w = mouse_region(false, false).window;
-        if (ev->kind == GLFW_GESTURE_PINCH) {
-            magnifier_pinch_window = w && w->render_data.screen->magnification.scale > 1. ? w->id : 0;
-            if (magnifier_pinch_window) {
-                *captured_by = 0;
-                return true;
+        if (!w) return false;
+        bool magnifying = ev->kind == GLFW_GESTURE_PINCH && w->render_data.screen->magnification.scale > 1.;
+        if (!magnifying && !(w->render_data.screen->gesture.mode & gesture_mode_bit(ev->kind))) return false;
+        ensure_space_for(&gesture_captures, items, GestureCapture, gesture_captures.count + 1, capacity, 4, false);
+        gesture_captures.items[gesture_captures.count++] = (GestureCapture){ev->participant, ev->kind, w->id, magnifying};
+        if (magnifying) return true;
+    } else {
+        if (i == gesture_captures.count) return false;
+        GestureCapture capture = gesture_captures.items[i];
+        w = window_for_window_id(capture.window);
+        if (!w || ev->phase >= GLFW_GESTURE_END) remove_gesture_capture(i);
+        if (capture.magnifying) {
+            if (w && ev->phase != GLFW_GESTURE_CANCEL) {
+                const WindowGeometry *g = &w->render_data.geometry;
+                double x = (osw->mouse_x - g->left) / MAX(1u, g->right - g->left);
+                double y = (osw->mouse_y - g->top) / MAX(1u, g->bottom - g->top);
+                screen_pinch_magnification(w->render_data.screen, 1. + ev->delta, x, y, x, y);
             }
+            return true;
         }
-        if (w && !(w->render_data.screen->gesture.mode & gesture_mode_bit(ev->kind))) w = NULL;
-        *captured_by = w ? w->id : 0;
-    } else if (ev->kind == GLFW_GESTURE_PINCH && magnifier_pinch_window) {
-        w = window_for_window_id(magnifier_pinch_window);
-        if (ev->phase >= GLFW_GESTURE_END) magnifier_pinch_window = 0;
-        if (w && ev->phase != GLFW_GESTURE_CANCEL) {
-            const WindowGeometry *g = &w->render_data.geometry;
-            double x = (osw->mouse_x - g->left) / MAX(1u, g->right - g->left);
-            double y = (osw->mouse_y - g->top) / MAX(1u, g->bottom - g->top);
-            screen_pinch_magnification(w->render_data.screen, 1. + ev->delta, x, y, x, y);
-        }
-        return true;
-    } else if (*captured_by) w = window_for_window_id(*captured_by);
+    }
     if (!w) return false;
     const WindowGeometry *g = &w->render_data.geometry;
 #define coord(v) (int)round(MIN(MAX((v) * 256, -1073741823.), 1073741823.))
@@ -2334,7 +2407,7 @@ gesture_event(const GLFWGestureEvent *ev) {
     const int mods = (ev->keyboard_modifiers & GLFW_MOD_SHIFT ? 1 : 0) | (ev->keyboard_modifiers & GLFW_MOD_ALT ? 2 : 0) |
                      (ev->keyboard_modifiers & GLFW_MOD_CONTROL ? 4 : 0) | (ev->keyboard_modifiers & GLFW_MOD_SUPER ? 8 : 0);
     return screen_gesture_report(
-        w->render_data.screen, ev->kind, ev->phase, ev->timestamp, ev->timestamp_is_fine, x, y, mods, ev->delta, ev->dx, ev->dy, ev->fingers);
+        w->render_data.screen, ev->kind, ev->phase, ev->timestamp, ev->timestamp_is_fine, x, y, mods, ev->delta, ev->dx, ev->dy, ev->fingers, ev->participant);
 }
 
 // t is in milliseconds and tu in microseconds past it, absent when negative
@@ -2343,14 +2416,14 @@ send_gesture_report(PyObject *self UNUSED, PyObject *args, PyObject *kw) {
     Screen *screen;
     int kind, phase, x, y, mods = 0, dx = 0, dy = 0, tu = -1;
     unsigned fingers = 0;
-    unsigned long long t = 0;
+    unsigned long long t = 0, participant = 0;
     double delta = 0;
-    static const char *kwlist[] = {"screen", "kind", "phase", "x", "y", "mods", "delta", "dx", "dy", "fingers", "t", "tu", NULL};
+    static const char *kwlist[] = {"screen", "kind", "phase", "x", "y", "mods", "delta", "dx", "dy", "fingers", "t", "tu", "participant", NULL};
     if (!PyArg_ParseTupleAndKeywords(
-            args, kw, "O!iiii|idiiIKi", (char **)kwlist, &Screen_Type, &screen, &kind, &phase, &x, &y, &mods, &delta, &dx, &dy, &fingers, &t, &tu))
+            args, kw, "O!iiii|idiiIKiK", (char **)kwlist, &Screen_Type, &screen, &kind, &phase, &x, &y, &mods, &delta, &dx, &dy, &fingers, &t, &tu, &participant))
         return NULL;
     const monotonic_t timestamp = (monotonic_t)t * MONOTONIC_T_1e6 + (monotonic_t)MAX(tu, 0) * MONOTONIC_T_1e3;
-    if (screen_gesture_report(screen, kind, phase, timestamp, tu >= 0, x, y, mods, delta, dx, dy, fingers)) Py_RETURN_TRUE;
+    if (screen_gesture_report(screen, kind, phase, timestamp, tu >= 0, x, y, mods, delta, dx, dy, fingers, participant)) Py_RETURN_TRUE;
     Py_RETURN_FALSE;
 }
 // }}}
@@ -2383,7 +2456,7 @@ write_pointer_report(Screen *screen, const PointerReport *r) {
         if (r->w > 0 && r->h > 0) n += snprintf(buf + n, sizeof(buf) - n, ":w=%d:h=%d", r->w, r->h);
         if (r->ink) snprintf(buf + n, sizeof(buf) - n, ":ink=%u", r->ink);
     }
-    write_escape_code_to_child(screen, ESC_OSC, buf);
+    write_participant_pointer(screen, buf, r->participant);
 }
 
 // Reports a tool action to a program that asked for them
@@ -2399,7 +2472,7 @@ screen_pointer_action(Screen *screen, const PointerAction *a) {
     int x = a->x, y = a->y;
     logical_subpixel_point(screen, &x, &y);
     snprintf(buf + n, sizeof(buf) - n, ":x=%d:y=%d:mods=%d", x, y, a->mods);
-    write_escape_code_to_child(screen, ESC_OSC, buf);
+    write_participant_pointer(screen, buf, a->participant);
     return true;
 }
 
@@ -2474,7 +2547,7 @@ screen_pointer_device(Screen *screen, const PointerDevice *d) {
         if (d->vid || d->pid) A(":vid=%u:pid=%u", d->vid, d->pid);
     }
 #undef A
-    write_escape_code_to_child(screen, ESC_OSC, buf);
+    write_participant_pointer(screen, buf, d->participant);
     return true;
 }
 
@@ -2496,7 +2569,7 @@ write_pointer_pad(Screen *screen, const PointerPad *p) {
     }
 #undef C
     if (p->from_finger) snprintf(buf + n, sizeof(buf) - n, ":src=1");
-    write_escape_code_to_child(screen, ESC_OSC, buf);
+    write_participant_pointer(screen, buf, p->participant);
 }
 
 // Reports a control of a pad to a program that asked for pads. The buttons that
@@ -2508,7 +2581,7 @@ screen_pointer_pad(Screen *screen, const PointerPad *p) {
     if (p->control == PAD_BUTTON) {
         const PointerPad *down = screen->pointer.pad_buttons;
         unsigned i = 0;
-        while (i < screen->pointer.num_pad_buttons && (down[i].device != p->device || down[i].index != p->index)) i++;
+        while (i < screen->pointer.num_pad_buttons && (down[i].participant != p->participant || down[i].device != p->device || down[i].index != p->index)) i++;
         const bool held = i < screen->pointer.num_pad_buttons;
         if (p->value) {
             if (!held) {
@@ -2545,7 +2618,7 @@ static PointerReport *
 pointer_contact(Screen *screen, const PointerReport *r, bool create) {
     for (unsigned i = 0; i < screen->pointer.num_contacts; i++) {
         PointerReport *c = screen->pointer.contacts + i;
-        if (c->kind == r->kind && c->device == r->device && c->contact == r->contact) return c;
+        if (c->participant == r->participant && c->kind == r->kind && c->device == r->device && c->contact == r->contact) return c;
     }
     if (!create) return NULL;
     ensure_space_for(&screen->pointer, contacts, PointerReport, screen->pointer.num_contacts + 1, capacity, 16, false);
@@ -2856,7 +2929,7 @@ pointer_device_signature(const PointerDevice *d) {
 #define HG(groups, count) \
     H(d->count);          \
     for (unsigned i = 0; i < d->count && d->groups; i++) H(d->groups[i] + 2)
-    H(d->kind), H(d->tool), H(d->axes), H(d->vid), H(d->pid), H(d->serial), H(d->hwid), H(d->tablet), H(d->w), H(d->h), H(d->direct + 1);
+    H(d->participant), H(d->kind), H(d->tool), H(d->axes), H(d->vid), H(d->pid), H(d->serial), H(d->hwid), H(d->tablet), H(d->w), H(d->h), H(d->direct + 1);
     H(d->has_bat ? d->bat + 1 : 0), H(d->has_pcolor ? d->pcolor + 1 : 0), H(d->has_pwidth ? d->pwidth + 1 : 0), H(d->pstyle);
     for (const char *c = d->name ? d->name : ""; *c; c++) H((unsigned char)*c);
     HG(num_modes, num_groups);
@@ -2883,7 +2956,7 @@ tablet_action(const GLFWTabletEvent *ev) {
     if (!w) return false;
     const WindowGeometry *g = &w->render_data.geometry;
     PointerAction a = {
-        .action = ev->action,
+        .participant = ev->participant, .action = ev->action,
         .state = ev->action_state == GLFW_TABLET_ACTION_INSTANT ? -1 : ev->action_state == GLFW_TABLET_ACTION_BEGAN,
         .device = ev->device,
         .x = pointer_coord(osw->mouse_x - g->left),
@@ -2913,7 +2986,7 @@ tablet_event(const GLFWTabletEvent *ev) {
     const WindowGeometry *g = &w->render_data.geometry;
     const bool has_size = ev->tablet_width > 0 && ev->tablet_height > 0;
     const PointerDevice d = {
-        .kind = POINTER_PEN, .tool = ev->tool, .axes = ev->axes, .device = ev->device, .name = ev->name,
+        .participant = ev->participant, .kind = POINTER_PEN, .tool = ev->tool, .axes = ev->axes, .device = ev->device, .name = ev->name,
         .serial = ev->serial, .hwid = ev->hardware_id, .vid = ev->vendor_id, .pid = ev->product_id, .tablet = ev->tablet,
         .w = has_size ? (unsigned)pointer_clamp(round(ev->tablet_width * 256), 1., 1073741823.) : 0,
         .h = has_size ? (unsigned)pointer_clamp(round(ev->tablet_height * 256), 1., 1073741823.) : 0,
@@ -2929,7 +3002,7 @@ tablet_event(const GLFWTabletEvent *ev) {
         }
     }
     PointerReport r = {
-        .kind = POINTER_PEN,
+        .participant = ev->participant, .kind = POINTER_PEN,
         .device = ev->device,
         .x = pointer_coord(osw->mouse_x - g->left),
         .y = pointer_coord(osw->mouse_y - g->top),
@@ -2953,6 +3026,10 @@ tablet_event(const GLFWTabletEvent *ev) {
     if (ev->type == GLFW_TABLET_POINT) {
         const bool tip = ev->buttons & GLFW_TABLET_BUTTON_TIP;
         r.phase = tip ? (t->down ? POINTER_MOVE : POINTER_DOWN) : (t->down ? POINTER_UP : POINTER_HOVER);
+#ifdef __APPLE__
+        if (r.phase == POINTER_DOWN && ev->participant && glfwCocoaSetPairedKeyboardPane)
+            glfwCocoaSetPairedKeyboardPane(ev->participant, w->id, route_keyboard_participant);
+#endif
         t->down = tip;
         t->window_id = tip ? w->id : 0;
     } else {
@@ -3000,7 +3077,7 @@ tablet_pad_event(const GLFWTabletPadEvent *ev) {
     if (!w) return false;
     Screen *screen = w->render_data.screen;
     const PointerDevice d = {
-        .kind = POINTER_PAD, .device = ev->device, .name = ev->name, .vid = ev->vendor_id, .pid = ev->product_id, .tablet = ev->tablet,
+        .participant = ev->participant, .kind = POINTER_PAD, .device = ev->device, .name = ev->name, .vid = ev->vendor_id, .pid = ev->product_id, .tablet = ev->tablet,
         .num_buttons = ev->num_buttons, .num_rings = ev->num_rings, .num_strips = ev->num_strips, .num_dials = ev->num_dials,
         .num_groups = ev->num_groups, .num_modes = ev->num_modes, .modes = ev->modes,
         .button_groups = ev->button_groups, .ring_groups = ev->ring_groups, .strip_groups = ev->strip_groups, .dial_groups = ev->dial_groups,
@@ -3014,7 +3091,7 @@ tablet_pad_event(const GLFWTabletPadEvent *ev) {
         }
     }
     PointerPad p = {
-        .device = ev->device, .mods = pointer_mods(ev->keyboard_modifiers), .index = (int)ev->index, .stop = ev->stopped, .from_finger = ev->from_finger,
+        .participant = ev->participant, .device = ev->device, .mods = pointer_mods(ev->keyboard_modifiers), .index = (int)ev->index, .stop = ev->stopped, .from_finger = ev->from_finger,
     };
     pointer_time(&p, ev->timestamp, ev->timestamp_is_fine);
     switch (ev->type) {
@@ -3094,7 +3171,7 @@ touch_pointer_event(const GLFWTouchEvent *ev) {
     for (size_t i = 0; i < ev->num_points; i++) {
         const GLFWTouchPoint *p = ev->points + i;
         PointerReport r = {
-            .kind = POINTER_TOUCH, .contact = p->id, .buttons = 1, .mods = mods, .src = ev->indirect,
+            .participant = ev->participant, .kind = POINTER_TOUCH, .contact = p->id, .buttons = 1, .mods = mods, .src = ev->indirect,
             .w = pointer_coord(ev->device_width), .h = pointer_coord(ev->device_height),
         };
         pointer_time(&r, ev->timestamp, ev->timestamp_is_fine);
@@ -3133,7 +3210,7 @@ touch_pointer_event(const GLFWTouchEvent *ev) {
     }
     if (ev->type == GLFW_TOUCH_CANCEL) screen_pointer_cancel(screen, POINTER_TOUCH);
     // The screen sends the frame only when it sent one of the reports
-    PointerReport frame = {.kind = POINTER_TOUCH, .phase = POINTER_FRAME};
+    PointerReport frame = {.participant = ev->participant, .kind = POINTER_TOUCH, .phase = POINTER_FRAME};
     pointer_time(&frame, ev->timestamp, ev->timestamp_is_fine);
     screen_pointer_report(screen, &frame);
     return true;
@@ -3150,11 +3227,11 @@ send_pointer_report(PyObject *self UNUSED, PyObject *args, PyObject *kw) {
     int stage = -1, conf = -1;
     static const char *kwlist[] = {"screen", "kind",  "phase",   "device", "contact", "x",    "y",     "buttons", "mods", "tool",  "valid", "p",     "tx", "ty",
                                    "twist",  "tangent", "z",     "dist",   "wheel",   "wclicks", "t",  "src",     "major", "minor", "angle", "w",     "h",  "tu",
-                                   "stage",  "rx",      "ry",    "grip",   "conf",    NULL};
+                                   "stage",  "rx",      "ry",    "grip",   "conf",    "participant", NULL};
     if (!PyArg_ParseTupleAndKeywords(
-            args, kw, "O!iiKiii|IiiIiiiiiiiiiKiiiiiiiiiiii", (char **)kwlist, &Screen_Type, &screen, &r.kind, &r.phase, &r.device, &r.contact, &r.x, &r.y, &r.buttons,
+            args, kw, "O!iiKiii|IiiIiiiiiiiiiKiiiiiiiiiiiiK", (char **)kwlist, &Screen_Type, &screen, &r.kind, &r.phase, &r.device, &r.contact, &r.x, &r.y, &r.buttons,
             &r.mods, &r.tool, &r.valid, &r.p, &r.tx, &r.ty, &r.twist, &r.tangent, &r.z, &r.dist, &r.wheel, &r.wclicks, &r.t, &r.src, &r.major, &r.minor, &r.angle,
-            &r.w, &r.h, &tu, &stage, &r.rx, &r.ry, &r.grip, &conf))
+            &r.w, &r.h, &tu, &stage, &r.rx, &r.ry, &r.grip, &conf, &r.participant))
         return NULL;
     if (tu >= 0) r.tu = tu, r.has_tu = true;
     if (stage >= 0) r.stage = stage, r.has_stage = true;
@@ -3168,9 +3245,9 @@ send_pointer_action(PyObject *self UNUSED, PyObject *args, PyObject *kw) {
     Screen *screen;
     PointerAction a = {.state = -1};
     int tu = -1;
-    static const char *kwlist[] = {"screen", "action", "device", "state", "x", "y", "mods", "t", "tu", "dx", "dy", NULL};
+    static const char *kwlist[] = {"screen", "action", "device", "state", "x", "y", "mods", "t", "tu", "dx", "dy", "participant", NULL};
     if (!PyArg_ParseTupleAndKeywords(
-            args, kw, "O!i|KiiiiKiii", (char **)kwlist, &Screen_Type, &screen, &a.action, &a.device, &a.state, &a.x, &a.y, &a.mods, &a.t, &tu, &a.dx, &a.dy))
+            args, kw, "O!i|KiiiiKiiiK", (char **)kwlist, &Screen_Type, &screen, &a.action, &a.device, &a.state, &a.x, &a.y, &a.mods, &a.t, &tu, &a.dx, &a.dy, &a.participant))
         return NULL;
     if (tu >= 0) a.tu = tu, a.has_tu = true;
     if (screen_pointer_action(screen, &a)) Py_RETURN_TRUE;
@@ -3223,11 +3300,11 @@ send_pointer_device(PyObject *self UNUSED, PyObject *args, PyObject *kw) {
     int direct = -1, bat = -1, pcolor = -1, pwidth = -1;
     static const char *kwlist[] = {"screen", "device", "kind",  "tool",  "axes",      "name",  "serial", "hwid", "vid", "pid",    "buttons", "rings",
                                    "strips", "dials",  "num_modes", "modes", "tablet", "w",   "h",      "direct", "bat", "pcolor", "pwidth",  "pstyle",
-                                   "bgroups", "rgroups", "sgroups", "dgroups", NULL};
+                                   "bgroups", "rgroups", "sgroups", "dgroups", "participant", NULL};
     if (!PyArg_ParseTupleAndKeywords(
-            args, kw, "O!K|iiIzKKIIIIIIOOKIIiiiiIOOOO", (char **)kwlist, &Screen_Type, &screen, &d.device, &d.kind, &d.tool, &d.axes, &d.name, &d.serial, &d.hwid,
+            args, kw, "O!K|iiIzKKIIIIIIOOKIIiiiiIOOOOK", (char **)kwlist, &Screen_Type, &screen, &d.device, &d.kind, &d.tool, &d.axes, &d.name, &d.serial, &d.hwid,
             &d.vid, &d.pid, &d.num_buttons, &d.num_rings, &d.num_strips, &d.num_dials, &num_modes, &modes, &d.tablet, &d.w, &d.h, &direct, &bat, &pcolor, &pwidth,
-            &d.pstyle, &bgroups, &rgroups, &sgroups, &dgroups))
+            &d.pstyle, &bgroups, &rgroups, &sgroups, &dgroups, &d.participant))
         return NULL;
     // A pad has as many groups as it is given numbers of modes
     const int num_groups = unsigned_sequence(num_modes, num_modes_buf, arraysz(num_modes_buf)), num = unsigned_sequence(modes, modes_buf, arraysz(modes_buf));
@@ -3253,9 +3330,9 @@ send_pointer_pad(PyObject *self UNUSED, PyObject *args, PyObject *kw) {
     Screen *screen;
     PointerPad p = {0};
     int control, tu = -1, stop = 0, src = 0;
-    static const char *kwlist[] = {"screen", "device", "control", "index", "value", "stop", "src", "mods", "t", "tu", NULL};
+    static const char *kwlist[] = {"screen", "device", "control", "index", "value", "stop", "src", "mods", "t", "tu", "participant", NULL};
     if (!PyArg_ParseTupleAndKeywords(
-            args, kw, "O!Kii|ippiKi", (char **)kwlist, &Screen_Type, &screen, &p.device, &control, &p.index, &p.value, &stop, &src, &p.mods, &p.t, &tu))
+            args, kw, "O!Kii|ippiKiK", (char **)kwlist, &Screen_Type, &screen, &p.device, &control, &p.index, &p.value, &stop, &src, &p.mods, &p.t, &tu, &p.participant))
         return NULL;
     if (control < PAD_BUTTON || control > PAD_GROUP) {
         PyErr_SetString(PyExc_ValueError, "unknown pad control");
@@ -3300,6 +3377,17 @@ send_mouse_event(PyObject *self UNUSED, PyObject *args, PyObject *kw) {
         }
     }
     Py_RETURN_FALSE;
+}
+
+static PyObject *
+test_participant_mouse(PyObject *self UNUSED, PyObject *args) {
+    Screen *s;
+    unsigned long long participant;
+    double px, py;
+    int code, press, steps;
+    unsigned buttons;
+    if (!PyArg_ParseTuple(args, "O!KddipIi", &Screen_Type, &s, &participant, &px, &py, &code, &press, &buttons, &steps)) return NULL;
+    return PyBool_FromLong(screen_participant_mouse(s, participant, px, py, code, press, buttons, steps));
 }
 
 static PyObject *
@@ -3562,6 +3650,7 @@ static PyMethodDef module_methods[] = {
     {"send_pointer_action", (PyCFunction)(void (*)(void))(send_pointer_action), METH_VARARGS | METH_KEYWORDS, NULL},
     {"send_pointer_pad", (PyCFunction)(void (*)(void))(send_pointer_pad), METH_VARARGS | METH_KEYWORDS, NULL},
     {"take_pointer_pad_label", (PyCFunction)take_pointer_pad_label, METH_NOARGS, NULL},
+    METHODB(test_participant_mouse, METH_VARARGS),
     METHODB(test_encode_mouse, METH_VARARGS),
     METHODB(test_scale_scroll, METH_VARARGS),
     METHODB(test_mapped_scroll_steps, METH_VARARGS),

@@ -14,6 +14,10 @@ It is independent of the :doc:`tablet-protocol`, which reports the fingers
 themselves and leaves recognizing a gesture to the program. Both can be on at
 the same time, a program takes whichever suits it.
 
+Input from an assigned device can include ``participant=N``, the nonzero
+unsigned 64-bit ID used by :ref:`Pair Programming <keyboard-sharing>`. The
+field is optional. An unassigned input source omits it.
+
 Framing
 -------------
 
