@@ -10,6 +10,7 @@
 #include "extension-fields.h"
 #include "fonts.h"
 #include "base64.h"
+#include <inttypes.h>
 
 // Every OSC 777 selector this terminal speaks, with the version of its
 // protocol, see docs/capabilities-protocol.rst. A selector handled in
@@ -36,9 +37,10 @@ screen_keyboard_participants(Screen *self, const char *data, size_t sz) {
 #else
     const int supported = 0;
 #endif
+    // The protocol caps the request ID at INT32_MAX and the flags at one digit.
     char reply[sizeof("777;keyboard-participants;v=1:op=cap:id=2147483647:caps=1:mode=1:mouse=1")];
     if (!strcmp(op, "query") && id >= 0) {
-        snprintf(reply, sizeof(reply), "777;keyboard-participants;v=1:op=cap:id=%lld:caps=%d:mode=%d:mouse=%d", id, supported, !!self->keyboard_participant_events, supported);
+        snprintf(reply, sizeof(reply), "777;keyboard-participants;v=1:op=cap:id=%" PRId32 ":caps=%d:mode=%d:mouse=%d", (int32_t)id, supported, !!self->keyboard_participant_events, supported);
     } else if (!strcmp(op, "mode")) {
         if (mode >= 0) self->keyboard_participant_events = supported && mode ? (mouse == 1 ? 3 : 1) : 0;
         snprintf(reply, sizeof(reply), "777;keyboard-participants;v=1:op=mode:mode=%d%s", !!self->keyboard_participant_events, self->keyboard_participant_events & 2 ? ":mouse=1" : "");
