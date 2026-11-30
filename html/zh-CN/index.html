@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta content="Silkie 是基于 kitty 的终端模拟器，扩展了笔和触摸输入、矢量图形、HDR 以及画面呈现反馈。了解安装方法与协议规范。" name="description" translated="True" />
+<meta content="Silkie 是适用于 macOS 和 Linux 的终端模拟器，支持原地升级、在 macOS 上共享键盘和鼠标、屏幕阅读器、触控笔输入、矢量图形和 HDR。" name="description" translated="True" />
 <link rel="index" title="索引" href="genindex.html"><link rel="search" title="搜索" href="search.html"><link rel="next" title="安装 Silkie" href="install.html">
         <link rel="canonical" href="https://silkie.goblinreactor.com/zh-CN/index.html">
 
@@ -237,7 +237,7 @@
   </a>
   <figcaption><a href="games.html">认识为 Silkie 和 kitty 打造的游戏。</a></figcaption>
 </figure><div class="hero-lead docutils container">
-<p>Silkie 是适用于 macOS 和 Linux 的终端模拟器，基于 <a class="reference external" href="https://sw.kovidgoyal.net/kitty/">kitty</a> 开发。它为终端增添了笔和触摸输入、矢量图形、HDR 色彩以及显示时序反馈。</p>
+<p>Silkie 是由 <a class="reference external" href="https://sw.kovidgoyal.net/kitty/">kitty</a> 分支开发的 macOS 和 Linux 终端模拟器，提供原地升级、原生辅助功能、触控笔与触摸输入、矢量图形和 HDR 色彩。</p>
 <p>运行熟悉的 shell 和终端应用，也可以开发能够绘图、响应触控笔，并了解当前显示设备特性的软件。</p>
 <div class="home-actions docutils container">
 <p><a class="reference external" href="#install">安装 Silkie</a> <a class="reference internal" href="browser-demo.html"><span class="doc">试用浏览器演示</span></a> <a class="reference internal" href="developer-guide.html"><span class="doc">阅读协议规范</span></a></p>
@@ -272,9 +272,11 @@
 <noscript><p>请启用 JavaScript 以运行 WebAssembly 终端。</p></noscript>
 <script type="module" src="../_static/demo/app.mjs"></script><div class="recent-changes docutils container">
 <h2 id="recent-changes">近期更新</h2><ul class="simple">
-<li><p><a class="reference internal" href="flow-protocol.html"><span class="doc">竖排文字</span></a>：改变窗格的书写方向，同时保持文字直立。</p></li>
-<li><p><a class="reference external" href="flow-protocol.html#reading-order">屏幕阅读器朗读顺序</a>：逐字指定 VoiceOver 和 Orca 的朗读顺序。</p></li>
-<li><p><a class="reference external" href="accessibility.html#speech-over-the-terminal">终端语音</a>：将语音加入队列，并为每段语音单独设置发音选项。</p></li>
+<li><p><a class="reference internal" href="window-actions.html#live-upgrade"><span class="std std-ref">升级时保留会话</span></a>。Silkie 切换到兼容版本时，会保留 shell、SSH 连接、窗格布局和回滚历史。</p></li>
+<li><p><a class="reference internal" href="window-actions.html#share-a-mac-with-multiple-keyboards"><span class="std std-ref">在一台 Mac 上使用各自的键盘和鼠标</span></a>。将设备分配给窗格，并在全屏时使用独立的鼠标指针。</p></li>
+<li><p><a class="reference internal" href="accessibility.html"><span class="doc">让屏幕阅读器读取编辑器视图</span></a>。向 VoiceOver 和 Orca 提供各编辑器的焦点、插入点、选区和阅读顺序。</p></li>
+<li><p><a class="reference internal" href="flow-protocol.html"><span class="doc">竖排书写时保持文字直立</span></a>。光标移动、换行和选择会遵循窗格的书写方向。</p></li>
+<li><p><a class="reference internal" href="application-actions-protocol.html"><span class="doc">在终端应用中使用原生菜单操作</span></a>。应用可以处理查找、撤销、打开、保存和打印，也可以 <a class="reference internal" href="selection-protocol.html"><span class="doc">与终端共享选区</span></a>。</p></li>
 </ul>
 </div>
 </div>
@@ -308,7 +310,7 @@
 <section id="input-and-collaboration">
 <h3>输入与协作<a class="headerlink" href="#input-and-collaboration" title="链接到此标题。">¶</a></h3>
 <ul class="simple">
-<li><p><strong>macOS 结对编程</strong> 可将实体键盘分配给不同窗格，并让应用识别各参与者。使用 Input Trial 识别与配对设备。全屏时，已配对的鼠标可通过独立指针为窗格设置焦点。参见 <a class="reference internal" href="window-actions.html#share-a-mac-with-multiple-keyboards"><span class="std std-ref">共享一台 Mac</span></a>。</p></li>
+<li><p><strong>macOS 结对编程</strong> 可将实体键盘分配给不同窗格。使用 Input Trial 识别并配对设备。全屏时，已配对的鼠标可通过独立指针为窗格设置焦点。输入设备已有参与者分配时，应用可从键盘、鼠标、滚动、手势、触摸和数位板报告中识别该参与者。参见 <a class="reference internal" href="window-actions.html#share-a-mac-with-multiple-keyboards"><span class="std std-ref">共享一台 Mac</span></a>。</p></li>
 <li><p><strong>数位板与触摸输入</strong> 可报告设备提供的压力、倾斜度、多个同时接触点及数位板控件。应用还可以使用带时间戳的 <a class="reference internal" href="scroll-protocol.html"><span class="doc">滚动增量</span></a>、<a class="reference internal" href="gesture-protocol.html"><span class="doc">手势报告</span></a> 和 <a class="reference internal" href="haptic-protocol.html"><span class="doc">触觉反馈</span></a>。参见 <a class="reference internal" href="tablet-protocol.html"><span class="doc">数位板指针协议</span></a>。</p></li>
 <li><p><strong>图像指针</strong> 允许应用用图形协议中的图像作为自定义指针，并指定其热点。参见 <a class="reference internal" href="pointer-image-protocol.html"><span class="doc">图像指针扩展</span></a>。</p></li>
 <li><p><strong>Mac 键盘映射</strong> 区分数字行和数字小键盘，包括小键盘的 Clear 键。可用 <code class="docutils literal notranslate"><span class="pre">--grab-keyboard</span></code> 请求接收系统保留的快捷键。参见 <a class="reference internal" href="configuration.html"><span class="doc">Silkie 配置</span></a>。</p></li>

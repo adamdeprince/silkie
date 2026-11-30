@@ -21,9 +21,9 @@ msgstr ""
 
 #: docs/silkie/index.rst:-1
 msgid ""
-"Silkie is a terminal emulator built on kitty, extending it with pen and touch input, vector "
-"graphics, HDR, and presentation feedback. Install Silkie and explore its specifications."
-msgstr "Silkie 是基于 kitty 的终端模拟器，扩展了笔和触摸输入、矢量图形、HDR 以及画面呈现反馈。了解安装方法与协议规范。"
+"Silkie is a terminal emulator for macOS and Linux with live upgrades, shared keyboards and mice "
+"on macOS, screen reader support, pen input, vector graphics, and HDR."
+msgstr "Silkie 是适用于 macOS 和 Linux 的终端模拟器，支持原地升级、在 macOS 上共享键盘和鼠标、屏幕阅读器、触控笔输入、矢量图形和 HDR。"
 
 #: docs/silkie/index.rst:5
 msgid "A terminal for richer interaction."
@@ -51,12 +51,12 @@ msgstr ""
 
 #: docs/silkie/index.rst:20
 msgid ""
-"Silkie is a terminal emulator for macOS and Linux, built on `kitty "
-"<https://sw.kovidgoyal.net/kitty/>`_. It extends the terminal with pen and touch input, vector "
-"graphics, HDR color, and display timing feedback."
+"Silkie is a terminal emulator for macOS and Linux, forked from `kitty "
+"<https://sw.kovidgoyal.net/kitty/>`_. It adds live upgrades, native accessibility, pen and touch "
+"input, vector graphics, and HDR color."
 msgstr ""
-"Silkie 是适用于 macOS 和 Linux 的终端模拟器，基于 `kitty <https://sw.kovidgoyal.net/kitty/>`_ "
-"开发。它为终端增添了笔和触摸输入、矢量图形、HDR 色彩以及显示时序反馈。"
+"Silkie 是由 `kitty <https://sw.kovidgoyal.net/kitty/>`_ 分支开发的 macOS 和 Linux "
+"终端模拟器，提供原地升级、原生辅助功能、触控笔与触摸输入、矢量图形和 HDR 色彩。"
 
 #: docs/silkie/index.rst:24
 msgid ""
@@ -143,16 +143,37 @@ msgid "<h2 id=\"recent-changes\">Recent changes</h2>"
 msgstr "<h2 id=\"recent-changes\">近期更新</h2>"
 
 #: docs/silkie/index.rst:48
-msgid ":doc:`Vertical writing <flow-protocol>` — Change a pane’s writing direction and keep text upright."
-msgstr ":doc:`竖排文字 <flow-protocol>`：改变窗格的书写方向，同时保持文字直立。"
+msgid ""
+":ref:`Upgrade without closing your sessions <live-upgrade>`. Keep shells, SSH connections, pane "
+"layouts, and scrollback when Silkie restarts into a compatible build."
+msgstr ":ref:`升级时保留会话 <live-upgrade>`。Silkie 切换到兼容版本时，会保留 shell、SSH 连接、窗格布局和回滚历史。"
 
 #: docs/silkie/index.rst:49
-msgid "`Screen reader order <flow-protocol.html#reading-order>`_ — Guide VoiceOver and Orca character by character."
-msgstr "`屏幕阅读器朗读顺序 <flow-protocol.html#reading-order>`_：逐字指定 VoiceOver 和 Orca 的朗读顺序。"
+msgid ""
+":ref:`Share a Mac with separate keyboards and mice <share-a-mac-with-multiple-keyboards>`. Assign"
+" devices to panes and use independent mouse pointers in full screen."
+msgstr ":ref:`在一台 Mac 上使用各自的键盘和鼠标 <share-a-mac-with-multiple-keyboards>`。将设备分配给窗格，并在全屏时使用独立的鼠标指针。"
 
 #: docs/silkie/index.rst:50
-msgid "`Terminal speech <accessibility.html#speech-over-the-terminal>`_ — Queue speech with voice settings for each utterance."
-msgstr "`终端语音 <accessibility.html#speech-over-the-terminal>`_：将语音加入队列，并为每段语音单独设置发音选项。"
+msgid ""
+":doc:`Expose editor views to screen readers <accessibility>`. Give VoiceOver and Orca each "
+"editor’s focus, caret, selection, and reading order."
+msgstr ":doc:`让屏幕阅读器读取编辑器视图 <accessibility>`。向 VoiceOver 和 Orca 提供各编辑器的焦点、插入点、选区和阅读顺序。"
+
+#: docs/silkie/index.rst:51
+msgid ""
+":doc:`Write upright text vertically <flow-protocol>`. Keep cursor movement, wrapping, and "
+"selection aligned with the pane’s writing direction."
+msgstr ":doc:`竖排书写时保持文字直立 <flow-protocol>`。光标移动、换行和选择会遵循窗格的书写方向。"
+
+#: docs/silkie/index.rst:52
+msgid ""
+":doc:`Use native menu actions in terminal apps <application-actions-protocol>`. Applications can "
+"handle Find, Undo, Open, Save, and Print, and :doc:`share their selection <selection-protocol>` "
+"with the terminal."
+msgstr ""
+":doc:`在终端应用中使用原生菜单操作 <application-actions-protocol>`。应用可以处理查找、撤销、打开、保存和打印，也可以 :doc:`与终端共享选区 "
+"<selection-protocol>`。"
 
 #: docs/silkie/index.rst
 msgid "Specifications and documentation"
@@ -471,9 +492,17 @@ msgstr "**查找与回滚历史** 提供原生即时查找，支持 Unicode 和�
 msgid "Input and collaboration"
 msgstr "输入与协作"
 
-#: docs/silkie/index.rst:111
-msgid "**Pair Programming on macOS** assigns physical keyboards to panes and lets applications identify participants. Input Trial identifies and pairs devices, and paired mice can focus panes with independent full-screen pointers. See :ref:`share-a-mac-with-multiple-keyboards`."
-msgstr "**macOS 结对编程** 可将实体键盘分配给不同窗格，并让应用识别各参与者。使用 Input Trial 识别与配对设备。全屏时，已配对的鼠标可通过独立指针为窗格设置焦点。参见 :ref:`共享一台 Mac <share-a-mac-with-multiple-keyboards>`。"
+#: docs/silkie/index.rst:113
+msgid ""
+"**Pair Programming on macOS** assigns physical keyboards to panes and lets applications identify "
+"participants. Input Trial identifies and pairs devices, and paired mice can focus panes with "
+"independent full-screen pointers. Applications can identify the participant in keyboard, mouse, "
+"scroll, gesture, touch, and tablet reports when the input source has an assignment. See "
+":ref:`share-a-mac-with-multiple-keyboards`."
+msgstr ""
+"**macOS 结对编程** 可将实体键盘分配给不同窗格。使用 Input Trial "
+"识别并配对设备。全屏时，已配对的鼠标可通过独立指针为窗格设置焦点。输入设备已有参与者分配时，应用可从键盘、鼠标、滚动、手势、触摸和数位板报告中识别该参与者。参见 :ref:`共享一台 Mac "
+"<share-a-mac-with-multiple-keyboards>`。"
 
 #: docs/silkie/index.rst:115
 msgid "**Tablet and touch input** reports available pressure, tilt, simultaneous contacts, and tablet controls. Applications can also use timestamped :doc:`scroll deltas <scroll-protocol>`, :doc:`gesture reports <gesture-protocol>`, and :doc:`haptic feedback <haptic-protocol>`. See :doc:`tablet-protocol`."

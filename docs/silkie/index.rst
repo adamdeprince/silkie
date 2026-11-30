@@ -1,5 +1,5 @@
 .. meta::
-   :description: Silkie is a terminal emulator built on kitty, extending it with pen and touch input, vector graphics, HDR, and presentation feedback. Install Silkie and explore its specifications.
+   :description: Silkie is a terminal emulator for macOS and Linux with live upgrades, shared keyboards and mice on macOS, screen reader support, pen input, vector graphics, and HDR.
 
 A terminal for richer interaction.
 ==================================
@@ -17,9 +17,9 @@ A terminal for richer interaction.
 
 .. container:: hero-lead
 
-   Silkie is a terminal emulator for macOS and Linux, built on
-   `kitty <https://sw.kovidgoyal.net/kitty/>`_. It extends the terminal with
-   pen and touch input, vector graphics, HDR color, and display timing feedback.
+   Silkie is a terminal emulator for macOS and Linux, forked from
+   `kitty <https://sw.kovidgoyal.net/kitty/>`_. It adds live upgrades, native
+   accessibility, pen and touch input, vector graphics, and HDR color.
 
    Run your shell and terminal applications. Build software that can draw,
    respond to a stylus, and understand the display it is running on.
@@ -45,9 +45,11 @@ A terminal for richer interaction.
 
          <h2 id="recent-changes">Recent changes</h2>
 
-      * :doc:`Vertical writing <flow-protocol>` — Change a pane’s writing direction and keep text upright.
-      * `Screen reader order <flow-protocol.html#reading-order>`_ — Guide VoiceOver and Orca character by character.
-      * `Terminal speech <accessibility.html#speech-over-the-terminal>`_ — Queue speech with voice settings for each utterance.
+      * :ref:`Upgrade without closing your sessions <live-upgrade>`. Keep shells, SSH connections, pane layouts, and scrollback when Silkie restarts into a compatible build.
+      * :ref:`Share a Mac with separate keyboards and mice <share-a-mac-with-multiple-keyboards>`. Assign devices to panes and use independent mouse pointers in full screen.
+      * :doc:`Expose editor views to screen readers <accessibility>`. Give VoiceOver and Orca each editor’s focus, caret, selection, and reading order.
+      * :doc:`Write upright text vertically <flow-protocol>`. Keep cursor movement, wrapping, and selection aligned with the pane’s writing direction.
+      * :doc:`Use native menu actions in terminal apps <application-actions-protocol>`. Applications can handle Find, Undo, Open, Save, and Print, and :doc:`share their selection <selection-protocol>` with the terminal.
 
 .. container:: lineage
 
@@ -111,7 +113,9 @@ Input and collaboration
 * **Pair Programming on macOS** assigns physical keyboards to panes and
   lets applications identify participants. Input Trial identifies and pairs
   devices, and paired mice can focus panes with independent full-screen
-  pointers. See :ref:`share-a-mac-with-multiple-keyboards`.
+  pointers. Applications can identify the participant in keyboard, mouse,
+  scroll, gesture, touch, and tablet reports when the input source has an
+  assignment. See :ref:`share-a-mac-with-multiple-keyboards`.
 * **Tablet and touch input** reports available pressure, tilt, simultaneous
   contacts, and tablet controls. Applications can also use timestamped
   :doc:`scroll deltas <scroll-protocol>`, :doc:`gesture reports <gesture-protocol>`,

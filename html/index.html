@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta content="Silkie is a terminal emulator built on kitty, extending it with pen and touch input, vector graphics, HDR, and presentation feedback. Install Silkie and explore its specifications." name="description" />
+<meta content="Silkie is a terminal emulator for macOS and Linux with live upgrades, shared keyboards and mice on macOS, screen reader support, pen input, vector graphics, and HDR." name="description" />
 <link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Install Silkie" href="install.html">
         <link rel="canonical" href="https://silkie.goblinreactor.com/index.html">
 
@@ -238,9 +238,9 @@
   </a>
   <figcaption><a href="games.html">Meet the games for Silkie and kitty.</a></figcaption>
 </figure><div class="hero-lead docutils container">
-<p>Silkie is a terminal emulator for macOS and Linux, built on
-<a class="reference external" href="https://sw.kovidgoyal.net/kitty/">kitty</a>. It extends the terminal with
-pen and touch input, vector graphics, HDR color, and display timing feedback.</p>
+<p>Silkie is a terminal emulator for macOS and Linux, forked from
+<a class="reference external" href="https://sw.kovidgoyal.net/kitty/">kitty</a>. It adds live upgrades, native
+accessibility, pen and touch input, vector graphics, and HDR color.</p>
 <p>Run your shell and terminal applications. Build software that can draw,
 respond to a stylus, and understand the display it is running on.</p>
 <div class="home-actions docutils container">
@@ -278,9 +278,11 @@ respond to a stylus, and understand the display it is running on.</p>
 <noscript><p>Enable JavaScript to run the WebAssembly terminal.</p></noscript>
 <script type="module" src="_static/demo/app.mjs"></script><div class="recent-changes docutils container">
 <h2 id="recent-changes">Recent changes</h2><ul class="simple">
-<li><p><a class="reference internal" href="flow-protocol.html"><span class="doc">Vertical writing</span></a> — Change a pane’s writing direction and keep text upright.</p></li>
-<li><p><a class="reference external" href="flow-protocol.html#reading-order">Screen reader order</a> — Guide VoiceOver and Orca character by character.</p></li>
-<li><p><a class="reference external" href="accessibility.html#speech-over-the-terminal">Terminal speech</a> — Queue speech with voice settings for each utterance.</p></li>
+<li><p><a class="reference internal" href="window-actions.html#live-upgrade"><span class="std std-ref">Upgrade without closing your sessions</span></a>. Keep shells, SSH connections, pane layouts, and scrollback when Silkie restarts into a compatible build.</p></li>
+<li><p><a class="reference internal" href="window-actions.html#share-a-mac-with-multiple-keyboards"><span class="std std-ref">Share a Mac with separate keyboards and mice</span></a>. Assign devices to panes and use independent mouse pointers in full screen.</p></li>
+<li><p><a class="reference internal" href="accessibility.html"><span class="doc">Expose editor views to screen readers</span></a>. Give VoiceOver and Orca each editor’s focus, caret, selection, and reading order.</p></li>
+<li><p><a class="reference internal" href="flow-protocol.html"><span class="doc">Write upright text vertically</span></a>. Keep cursor movement, wrapping, and selection aligned with the pane’s writing direction.</p></li>
+<li><p><a class="reference internal" href="application-actions-protocol.html"><span class="doc">Use native menu actions in terminal apps</span></a>. Applications can handle Find, Undo, Open, Save, and Print, and <a class="reference internal" href="selection-protocol.html"><span class="doc">share their selection</span></a> with the terminal.</p></li>
 </ul>
 </div>
 </div>
@@ -333,7 +335,9 @@ background zstd compression. See <a class="reference internal" href="configurati
 <li><p><strong>Pair Programming on macOS</strong> assigns physical keyboards to panes and
 lets applications identify participants. Input Trial identifies and pairs
 devices, and paired mice can focus panes with independent full-screen
-pointers. See <a class="reference internal" href="window-actions.html#share-a-mac-with-multiple-keyboards"><span class="std std-ref">Pair Programming on macOS</span></a>.</p></li>
+pointers. Applications can identify the participant in keyboard, mouse,
+scroll, gesture, touch, and tablet reports when the input source has an
+assignment. See <a class="reference internal" href="window-actions.html#share-a-mac-with-multiple-keyboards"><span class="std std-ref">Pair Programming on macOS</span></a>.</p></li>
 <li><p><strong>Tablet and touch input</strong> reports available pressure, tilt, simultaneous
 contacts, and tablet controls. Applications can also use timestamped
 <a class="reference internal" href="scroll-protocol.html"><span class="doc">scroll deltas</span></a>, <a class="reference internal" href="gesture-protocol.html"><span class="doc">gesture reports</span></a>,
